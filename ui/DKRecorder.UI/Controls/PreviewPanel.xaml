@@ -1,0 +1,59 @@
+<UserControl
+    x:Class="DKRecorder.Controls.PreviewPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="Surface" Background="{ThemeResource DkPreviewBgBrush}">
+        <!-- Frames come straight from dkengine.exe through a DirectComposition surface handle. -->
+        <SwapChainPanel x:Name="Swap" />
+
+        <StackPanel
+            x:Name="Placeholder"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="10">
+            <ProgressRing
+                x:Name="Spinner"
+                Width="22"
+                Height="22"
+                Foreground="{ThemeResource DkAccentBrush}"
+                IsActive="True" />
+            <TextBlock
+                x:Name="PlaceholderText"
+                MaxWidth="360"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource DkTextSecondaryBrush}"
+                Text="Starting preview…"
+                TextAlignment="Center"
+                TextWrapping="WrapWholeWords" />
+        </StackPanel>
+
+        <!-- Shown over the (black) frame while game mode waits or a captured window has closed. -->
+        <StackPanel
+            x:Name="Hint"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="6"
+            Visibility="Collapsed">
+            <TextBlock x:Name="HintTitle" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{ThemeResource DkTextBrush}" />
+            <TextBlock x:Name="HintBody" MaxWidth="360" HorizontalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" TextAlignment="Center" TextWrapping="WrapWholeWords" />
+        </StackPanel>
+
+        <!-- XAML drawn over the engine's swapchain. Transform handles use the same layering later. -->
+        <Border
+            x:Name="Badge"
+            Margin="10"
+            Padding="8,3"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource DkOverlayBrush}"
+            CornerRadius="4"
+            Visibility="Collapsed">
+            <TextBlock
+                x:Name="BadgeText"
+                FontFamily="{ThemeResource DkMonoFont}"
+                FontSize="11"
+                Foreground="{ThemeResource DkTextBrush}" />
+        </Border>
+    </Grid>
+</UserControl>

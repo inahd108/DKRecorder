@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "dkrecorder",
+  "version-string": "0.0.1",
+  "dependencies": [
+    "nlohmann-json",
+    "spdlog",
+    "catch2",
+    "ffnvcodec",
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": ["avformat", "swresample"]
+    }
+  ]
+}

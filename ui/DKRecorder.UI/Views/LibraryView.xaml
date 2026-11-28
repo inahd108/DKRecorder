@@ -1,0 +1,58 @@
+<UserControl
+    x:Class="DKRecorder.Views.LibraryView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DKRecorder.Controls"
+    xmlns:services="using:DKRecorder.Services"
+    FontFamily="{ThemeResource DkUiFont}"
+    FontSize="13"
+    Foreground="{ThemeResource DkTextBrush}">
+
+    <Grid RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <StackPanel Spacing="2">
+                <TextBlock FontSize="18" FontWeight="SemiBold" Text="Library" />
+                <TextBlock Style="{StaticResource DkCaptionStyle}" Text="{x:Bind FolderText}" />
+            </StackPanel>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                <Button Click="OnRefresh" Style="{StaticResource DkGhostButtonStyle}" Content="Refresh" />
+                <Button Click="OnOpenFolder" Style="{StaticResource DkButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><controls:DkIcon Kind="folder" Size="15" /><TextBlock Text="Open folder" /></StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1">
+            <ItemsRepeater x:Name="Items" ItemsSource="{x:Bind State.Recordings}">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout ItemsStretch="Fill" MinColumnSpacing="14" MinItemWidth="240" MinRowSpacing="14" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="services:RecordingItem">
+                        <Button Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Click="OnOpenItem" Style="{StaticResource DkButtonStyle}" Tag="{x:Bind Path}">
+                            <StackPanel>
+                                <Grid Height="128" Background="{ThemeResource DkPreviewBgBrush}">
+                                    <controls:DkIcon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}" Kind="capture" Size="24" />
+                                </Grid>
+                                <StackPanel Padding="12,10" Spacing="2">
+                                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource DkCaptionStyle}" Text="{x:Bind Meta}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+
+        <StackPanel x:Name="Empty" Grid.Row="1" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+            <controls:DkIcon HorizontalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}" Kind="library" Size="32" />
+            <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="No recordings yet" />
+            <TextBlock HorizontalAlignment="Center" Style="{StaticResource DkCaptionStyle}" Text="Recordings and saved clips appear here, ready to open, trim and share." TextAlignment="Center" TextWrapping="WrapWholeWords" TextTrimming="None" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,20 @@
+# Build output
+build/
+dist/
+out/
+bin/
+obj/
+vcpkg_installed/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Benchmark and test artifacts
+bench/results/
+*.mp4
+*.mkv
+*.mov
+*.etl

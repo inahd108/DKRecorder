@@ -1,0 +1,70 @@
+<UserControl
+    x:Class="DKRecorder.Views.WindowPickerOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DKRecorder.Controls"
+    xmlns:views="using:DKRecorder.Views"
+    FontFamily="{ThemeResource DkUiFont}"
+    FontSize="13"
+    Foreground="{ThemeResource DkTextBrush}">
+
+    <Grid>
+        <Grid Background="{ThemeResource DkScrimBrush}" Tapped="OnScrimTapped" />
+        <Border
+            Width="600"
+            MaxHeight="620"
+            Margin="32"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="{ThemeResource DkPanelBrush}"
+            BorderBrush="{ThemeResource DkBorderStrongBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource DkRadiusL}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <Grid Padding="22,16,14,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock FontSize="17" FontWeight="SemiBold" Text="Choose a window" />
+                        <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Only this window is recorded, even when other windows cover it." />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Top" AutomationProperties.Name="Cancel" Click="OnCancel" Style="{StaticResource DkIconButtonStyle}">
+                        <controls:DkIcon Kind="close" Size="14" />
+                    </Button>
+                </Grid>
+                <ScrollViewer Grid.Row="1">
+                    <StackPanel Padding="12,0,12,14">
+                        <ItemsRepeater x:Name="List">
+                            <ItemsRepeater.Layout><StackLayout Spacing="2" /></ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="views:WindowChoice">
+                                    <Button
+                                        Padding="10,8"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnPick"
+                                        Style="{StaticResource DkButtonStyle}"
+                                        Tag="{x:Bind}">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Border Width="32" Height="32" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusS}">
+                                                <controls:DkIcon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="window" Size="16" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource DkMutedStyle}" Text="{x:Bind Process}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource DkMonoStyle}" FontSize="11" Foreground="{ThemeResource DkTextMutedBrush}" Text="{x:Bind Size}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                        <TextBlock x:Name="Status" Margin="10,12" Style="{StaticResource DkCaptionStyle}" Text="Looking for windows…" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

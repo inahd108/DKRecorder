@@ -1,0 +1,228 @@
+<UserControl
+    x:Class="DKRecorder.Views.SettingsOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DKRecorder.Controls"
+    xmlns:services="using:DKRecorder.Services"
+    FontFamily="{ThemeResource DkUiFont}"
+    FontSize="13"
+    Foreground="{ThemeResource DkTextBrush}">
+
+    <Grid>
+        <Grid Background="{ThemeResource DkScrimBrush}" Tapped="OnScrimTapped" />
+        <Border
+            MaxWidth="780"
+            MaxHeight="700"
+            Margin="32"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Background="{ThemeResource DkPanelBrush}"
+            BorderBrush="{ThemeResource DkBorderStrongBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource DkRadiusL}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <Grid Padding="22,16,14,8">
+                    <TextBlock VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold" Text="Settings" />
+                    <Button HorizontalAlignment="Right" AutomationProperties.Name="Close settings" Click="OnClose" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="Close (Esc)">
+                        <controls:DkIcon Kind="close" Size="14" />
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1">
+                    <StackPanel Padding="22,4,22,22" Spacing="24">
+
+                        <!-- Layout -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Layout" />
+                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Pick the workspace that fits how you work. Switch any time with Ctrl+Shift+L." TextWrapping="WrapWholeWords" />
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <RadioButton x:Name="PickStudio" GroupName="LayoutPick" Style="{StaticResource DkTileStyle}" Tag="Studio">
+                                    <StackPanel Spacing="10">
+                                        <Grid Height="64" Padding="4" Background="{ThemeResource DkBgBrush}" ColumnSpacing="3" CornerRadius="4" RowSpacing="3">
+                                            <Grid.RowDefinitions><RowDefinition Height="6" /><RowDefinition Height="*" /><RowDefinition Height="10" /></Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="1*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="3" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                            <Border Grid.Row="1" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                            <Border Grid.Row="1" Grid.Column="1" Background="{ThemeResource DkTextMutedBrush}" CornerRadius="1" Opacity="0.5" />
+                                            <Border Grid.Row="1" Grid.Column="2" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                            <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                        </Grid>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" Text="Studio" />
+                                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Dense pro workspace: menus, inspector, mixer." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="PickFocus" Grid.Column="1" GroupName="LayoutPick" Style="{StaticResource DkTileStyle}" Tag="Focus">
+                                    <StackPanel Spacing="10">
+                                        <Grid Height="64" Padding="4" Background="{ThemeResource DkBgBrush}" ColumnSpacing="3" CornerRadius="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                                            <Border Background="{ThemeResource DkTextMutedBrush}" CornerRadius="3" Opacity="0.5" />
+                                            <Border Width="34" Height="8" Margin="0,0,0,5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Background="{ThemeResource DkTrackBrush}" CornerRadius="4" />
+                                            <Border Grid.Column="1" Background="{ThemeResource DkTrackBrush}" CornerRadius="3" />
+                                        </Grid>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" Text="Focus" />
+                                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Minimal stage with a floating capture dock." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="PickConsole" Grid.Column="2" GroupName="LayoutPick" Style="{StaticResource DkTileStyle}" Tag="Console">
+                                    <StackPanel Spacing="10">
+                                        <Grid Height="64" Padding="4" Background="{ThemeResource DkBgBrush}" ColumnSpacing="3" CornerRadius="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="1*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="1.4*" /></Grid.ColumnDefinitions>
+                                            <Border Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                            <Grid Grid.Column="1" RowSpacing="3">
+                                                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="12" /></Grid.RowDefinitions>
+                                                <Border Background="{ThemeResource DkTextMutedBrush}" CornerRadius="1" Opacity="0.5" />
+                                                <Border Grid.Row="1" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                            </Grid>
+                                            <Border Grid.Column="2" Background="{ThemeResource DkTrackBrush}" CornerRadius="1" />
+                                        </Grid>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" Text="Console" />
+                                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Capture-first, replay buffer and performance at hand." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Recording -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Recording" />
+                            <Grid ColumnSpacing="16" RowSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Codec" />
+                                <Border Grid.Column="1" Padding="3" HorizontalAlignment="Left" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusM}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton x:Name="CodecH264" Content="H.264 · plays everywhere" GroupName="Codec" Style="{StaticResource DkSegmentStyle}" Tag="h264" />
+                                        <RadioButton x:Name="CodecHevc" Content="HEVC · smaller files" GroupName="Codec" Style="{StaticResource DkSegmentStyle}" Tag="hevc" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="1" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Quality" />
+                                <Border Grid.Row="1" Grid.Column="1" Padding="3" HorizontalAlignment="Left" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusM}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton x:Name="QualitySmall" Content="Small" GroupName="Quality" Style="{StaticResource DkSegmentStyle}" Tag="small" />
+                                        <RadioButton x:Name="QualityBalanced" Content="Balanced" GroupName="Quality" Style="{StaticResource DkSegmentStyle}" Tag="balanced" />
+                                        <RadioButton x:Name="QualityHigh" Content="High" GroupName="Quality" Style="{StaticResource DkSegmentStyle}" Tag="high" />
+                                        <RadioButton x:Name="QualityMax" Content="Max" GroupName="Quality" Style="{StaticResource DkSegmentStyle}" Tag="max" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource DkCaptionStyle}" Text="1080p60 MP4 in Videos\DKRecorder. Constant quality: busy scenes get more bits, static ones fewer." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Replay buffer -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Replay buffer" />
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Keep the last moments ready to save" />
+                                    <TextBlock Style="{StaticResource DkCaptionStyle}" Text="{x:Bind State.ReplayHotkeyText, Mode=OneWay}" TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                </StackPanel>
+                                <ToggleButton x:Name="ReplaySwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Replay buffer" Click="OnReplayClick" Style="{StaticResource DkSwitchStyle}" />
+                            </Grid>
+                            <Grid ColumnSpacing="16" RowSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Clip length" />
+                                <Border Grid.Column="1" Padding="3" HorizontalAlignment="Left" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusM}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton x:Name="Replay30" Content="30 s" GroupName="ReplayLength" Style="{StaticResource DkSegmentStyle}" Tag="30" />
+                                        <RadioButton x:Name="Replay60" Content="1 min" GroupName="ReplayLength" Style="{StaticResource DkSegmentStyle}" Tag="60" />
+                                        <RadioButton x:Name="Replay120" Content="2 min" GroupName="ReplayLength" Style="{StaticResource DkSegmentStyle}" Tag="120" />
+                                        <RadioButton x:Name="Replay300" Content="5 min" GroupName="ReplayLength" Style="{StaticResource DkSegmentStyle}" Tag="300" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DkCaptionStyle}" Text="Kept in memory as already-encoded video, so saving is instant and costs nothing extra. Recording at the same time shares the same encoder. About 170 MB per minute at High quality; less on calm content." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Audio -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Audio" />
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Separate tracks" />
+                                    <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Also save each source on its own track, for editing. Players use track 1, the mix." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                </StackPanel>
+                                <ToggleButton x:Name="MultitrackSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Separate tracks" Click="OnMultitrackClick" Style="{StaticResource DkSwitchStyle}" />
+                            </Grid>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="App audio on its own track" />
+                                    <TextBlock Style="{StaticResource DkCaptionStyle}" Text="When you record a window or a game, its sound gets a track of its own and desktop audio records every other app (Discord, music). Windows 10 2004 or later." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                </StackPanel>
+                                <ToggleButton x:Name="AppAudioSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="App audio on its own track" Click="OnAppAudioClick" Style="{StaticResource DkSwitchStyle}" />
+                            </Grid>
+                            <Grid ColumnSpacing="16" RowSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                <TextBlock Margin="0,6,0,0" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Desktop audio" />
+                                <StackPanel x:Name="OutputDeviceList" Grid.Column="1" Spacing="2" />
+                                <TextBlock Grid.Row="1" Margin="0,14,0,0" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Microphone" />
+                                <StackPanel x:Name="InputDeviceList" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Spacing="2" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Graphics -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Capture GPU" />
+                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="The GPU that captures, previews and encodes. Automatic uses the GPU that drives your display. Frames never cross GPUs, so games lose the least performance. NVIDIA GPUs record with NVENC, Intel with QuickSync, AMD with its hardware encoder." TextWrapping="WrapWholeWords" />
+                            <StackPanel x:Name="PreviewGpuList" Spacing="2" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Detected GPUs" />
+                            <ItemsRepeater ItemsSource="{x:Bind State.Adapters}">
+                                <ItemsRepeater.Layout><StackLayout Spacing="10" /></ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="services:GpuAdapter">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <controls:DkIcon VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="monitor" Size="18" />
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{x:Bind Name}" />
+                                                <TextBlock Style="{StaticResource DkCaptionStyle}" Text="{x:Bind Summary}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource DkAccentBrush}" Text="{x:Bind Role}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </StackPanel>
+
+                        <!-- Engine -->
+                        <Border Padding="14" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderBrush}" BorderThickness="1" CornerRadius="{ThemeResource DkRadiusM}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock FontWeight="SemiBold"><Run Text="Engine · " /><Run Text="{x:Bind State.EngineStatusText, Mode=OneWay}" /></TextBlock>
+                                    <TextBlock x:Name="EngineDetails" Style="{StaticResource DkCaptionStyle}" TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Click="OnRestartEngine" Content="Restart engine" Style="{StaticResource DkButtonStyle}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- About -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="AppVersionText" />
+                                <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Logs are kept in %LOCALAPPDATA%\DKRecorder\logs." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Click="OnOpenLogs" Content="Open logs folder" Style="{StaticResource DkGhostButtonStyle}" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
