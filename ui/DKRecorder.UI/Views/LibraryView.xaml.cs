@@ -35,7 +35,7 @@ public sealed partial class LibraryView : UserControl
     {
         if (sender is Button { Tag: string path })
         {
-            UiActions.OpenFile(path);
+            App.Window?.OpenClip(path);
         }
     }
 }

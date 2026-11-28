@@ -96,10 +96,15 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid>
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <RadioButton Content="Gameplay" GroupName="SceneC" IsChecked="True" MinHeight="30" Padding="14,0" Style="{StaticResource DkSegmentStyle}" />
-                            <RadioButton Content="Tutorial" GroupName="SceneC" MinHeight="30" Padding="14,0" Style="{StaticResource DkSegmentStyle}" />
-                            <RadioButton Content="Meeting" GroupName="SceneC" MinHeight="30" Padding="14,0" Style="{StaticResource DkSegmentStyle}" />
-                            <Button Width="30" Height="30" AutomationProperties.Name="New scene" Click="OnNotYet" Style="{StaticResource DkIconButtonStyle}"><controls:DkIcon Kind="plus" Size="14" /></Button>
+                            <ItemsRepeater ItemsSource="{x:Bind State.Scene.Scenes}">
+                                <ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="4" /></ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="services:SceneEntry">
+                                        <RadioButton MinHeight="30" Padding="14,0" Click="OnSceneClick" Content="{x:Bind Name, Mode=OneWay}" GroupName="SceneC" IsChecked="{x:Bind IsActive, Mode=OneWay}" Style="{StaticResource DkSegmentStyle}" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind LayerSummary, Mode=OneWay}" />
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <Button Width="30" Height="30" AutomationProperties.Name="New scene" Click="OnAddScene" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="New scene (edit its layers in the Studio layout)"><controls:DkIcon Kind="plus" Size="14" /></Button>
                         </StackPanel>
                         <TextBlock HorizontalAlignment="Right" Style="{StaticResource DkMonoStyle}" FontSize="11" Foreground="{ThemeResource DkTextMutedBrush}"><Run Text="{x:Bind State.DisplayResolution, Mode=OneWay}" /><Run Text=" → 1920×1080 · 60 fps" /></TextBlock>
                     </Grid>
@@ -148,8 +153,8 @@
                         <Button x:Name="RecordButton" MinHeight="44" MinWidth="118" Padding="18,0" AutomationProperties.Name="Start recording" Click="OnRecord" FontSize="14" Style="{StaticResource DkLiveButtonStyle}" ToolTipService.ToolTip="Start or stop recording">
                             <StackPanel Orientation="Horizontal" Spacing="10"><controls:DkIcon x:Name="RecordIcon" Filled="True" Kind="dot" Size="14" /><TextBlock x:Name="RecordLabel" Text="Record" /></StackPanel>
                         </Button>
-                        <Button MinHeight="44" Padding="18,0" Click="OnGoLive" FontSize="14" Style="{StaticResource DkButtonStyle}">
-                            <StackPanel Orientation="Horizontal" Spacing="10"><controls:DkIcon Kind="broadcast" Size="16" /><TextBlock Text="Go live" /></StackPanel>
+                        <Button MinHeight="44" Padding="18,0" AutomationProperties.Name="{x:Bind State.GoLiveText, Mode=OneWay}" Click="OnGoLive" FontSize="14" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="{x:Bind State.StreamStatusText, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="10"><Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource DkLiveBrush}" Opacity="{x:Bind State.LiveDotOpacity, Mode=OneWay}" /><controls:DkIcon Kind="broadcast" Size="16" /><TextBlock Text="{x:Bind State.GoLiveText, Mode=OneWay}" /><TextBlock FontFamily="{ThemeResource DkMonoFont}" FontSize="12" Foreground="{ThemeResource DkLiveBrush}" Text="{x:Bind State.LiveBadgeText, Mode=OneWay}" VerticalAlignment="Center" /></StackPanel>
                         </Button>
                         <TextBlock x:Name="RecordTime" Margin="8,0,0,0" VerticalAlignment="Center" FontFamily="{ThemeResource DkMonoFont}" FontSize="18" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="{x:Bind State.RecordingTimeText, Mode=OneWay}" />
                         <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource DkMutedStyle}" Text="{x:Bind State.RecordingDetailText, Mode=OneWay}" />

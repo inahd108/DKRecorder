@@ -80,7 +80,7 @@ public static class UiActions
         }
     }
 
-    /// <summary>Turns the replay buffer on or off and remembers the choice.</summary>
+    /// <summary>Turns the replay buffer on or off for now (startup behaviour is its own setting).</summary>
     public static async Task<bool> SetReplayBufferAsync(bool enabled)
     {
         if (await RunAsync("replay.set", App.State.ReplayParameters(enabled), "The replay buffer") is not { } result)
@@ -88,8 +88,6 @@ public static class UiActions
             return false;
         }
         App.State.ApplyReplayState(result);
-        UiSettings.Current.ReplayEnabled = enabled;
-        UiSettings.Save();
         return true;
     }
 
@@ -119,7 +117,45 @@ public static class UiActions
         }
     }
 
-    public static Task GoLiveAsync() => RunAsync("stream.start", null, "Streaming");
+    private static bool _streamBusy;
+
+    /// <summary>Goes live, or ends the stream. Without a stream key yet, opens Settings at Streaming.</summary>
+    public static async Task GoLiveAsync()
+    {
+        var state = App.State;
+        if (_streamBusy)
+        {
+            return;
+        }
+        _streamBusy = true;
+        try
+        {
+            if (state.IsLive)
+            {
+                if (await RunAsync("stream.stop", null, "Streaming") is not null)
+                {
+                    state.SetStreamEnded();
+                    App.Window?.Notify("Stream ended.");
+                }
+                return;
+            }
+            if (!state.StreamConfigured)
+            {
+                App.Window?.Notify("Add your stream key first: Settings → Streaming.");
+                App.Window?.OpenSettings();
+                return;
+            }
+            if (await RunAsync("stream.start", state.StreamParameters(), "Streaming") is not null)
+            {
+                state.SetStreamStarting();
+                App.Window?.Notify($"Connecting to {state.StreamServiceName}…");
+            }
+        }
+        finally
+        {
+            _streamBusy = false;
+        }
+    }
 
     /// <summary>
     /// Switches what's captured. Screen and Game apply directly. Window asks which window first. Region
@@ -174,6 +210,60 @@ public static class UiActions
 
     /// <summary>Re-sends the current mode so radio buttons that were toggled optimistically spring back.</summary>
     private static void ForceCaptureModeRefresh() => App.State.RaiseCaptureModeChanged();
+
+    /// <summary>Shows or hides the mouse pointer in the capture, and remembers it.</summary>
+    public static async Task SetShowCursorAsync(bool show)
+    {
+        UiSettings.Current.ShowCursor = show;
+        UiSettings.Save();
+        try
+        {
+            await App.State.Engine.InvokeAsync("capture.cursor", new JsonObject { ["show"] = show });
+        }
+        catch (Exception ex) when (ex is EngineException or IOException or TimeoutException or InvalidOperationException)
+        {
+            AppLog.Warn($"Setting the cursor failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Adds an image, text or colour-block layer to the active scene (image asks for the file).</summary>
+    public static async Task<SceneLayer?> AddLayerAsync(string kind)
+    {
+        switch (kind)
+        {
+            case "image":
+                return await PickImageAsync() is { } path ? App.State.Scene.AddImage(path) : null;
+            case "text":
+                return App.State.Scene.AddText();
+            case "color":
+                return App.State.Scene.AddColor();
+            case "camera":
+                return await App.State.Scene.AddCameraAsync();
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The Windows file picker for a PNG/JPEG/... image, or null if cancelled.</summary>
+    public static async Task<string?> PickImageAsync()
+    {
+        if (App.Window is null)
+        {
+            return null;
+        }
+        var picker = new Windows.Storage.Pickers.FileOpenPicker
+        {
+            ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail,
+            SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
+        };
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff" })
+        {
+            picker.FileTypeFilter.Add(ext);
+        }
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Window));
+        var file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
 
     public static void OpenRecordingsFolder()
     {

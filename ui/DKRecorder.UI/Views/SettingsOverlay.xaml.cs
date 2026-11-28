@@ -38,6 +38,17 @@ public sealed partial class SettingsOverlay : UserControl
         });
         BindChoice(new[] { Replay30, Replay60, Replay120, Replay300 }, UiSettings.Current.ReplaySeconds.ToString(),
             v => _ = UiActions.SetReplayLengthAsync(int.Parse(v)));
+        BindChoice(new[] { Bitrate3000, Bitrate4500, Bitrate6000, Bitrate8000 }, UiSettings.Current.StreamBitrate.ToString(),
+            v => UiSettings.Current.StreamBitrate = int.Parse(v));
+        BindChoice(new[] { ServiceTwitch, ServiceYouTube, ServiceCustom }, UiSettings.Current.StreamService, v =>
+        {
+            UiSettings.Current.StreamService = v;
+            ShowStreamServer();
+        });
+        _loadingStream = true;
+        StreamKeyBox.Password = SecretStore.Unprotect(UiSettings.Current.StreamKeyProtected);
+        ShowStreamServer();
+        _loadingStream = false;
 
         Loaded += async (_, _) =>
         {
@@ -48,6 +59,7 @@ public sealed partial class SettingsOverlay : UserControl
             PopulateAudioDevices();
             MultitrackSwitch.IsChecked = State.Audio.Multitrack;
             ReplaySwitch.IsChecked = State.ReplayActive;
+            ReplayStartupSwitch.IsChecked = UiSettings.Current.ReplayOnStartup;
             AppAudioSwitch.IsChecked = State.Audio.App.Enabled;
             UpdateEngineDetails();
             // Focus the selected card, so keyboard users start there and no second card looks selected.
@@ -76,6 +88,53 @@ public sealed partial class SettingsOverlay : UserControl
     }
 
     private void OnMultitrackClick(object sender, RoutedEventArgs e) => State.Audio.SetMultitrack(MultitrackSwitch.IsChecked == true);
+
+    private bool _loadingStream;
+
+    /// <summary>Twitch and YouTube use fixed (encrypted) ingest addresses; Custom takes any rtmp(s):// address.</summary>
+    private void ShowStreamServer()
+    {
+        var custom = UiSettings.Current.StreamService == "custom";
+        _loadingStream = true;
+        StreamServerBox.IsEnabled = custom;
+        StreamServerBox.Text = custom ? UiSettings.Current.StreamCustomServer : State.StreamServer;
+        _loadingStream = false;
+        StreamKeyHint.Text = UiSettings.Current.StreamService switch
+        {
+            "youtube" => "Find it in YouTube Studio → Create → Go live → Stream → Stream key.",
+            "custom" => "From your streaming server or service. The address starts with rtmp:// or rtmps://.",
+            _ => "Find it on Twitch: Creator Dashboard → Settings → Stream → Primary stream key.",
+        };
+        State.RaiseStreamSettings();
+    }
+
+    private void OnStreamServerChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingStream || UiSettings.Current.StreamService != "custom")
+        {
+            return;
+        }
+        UiSettings.Current.StreamCustomServer = StreamServerBox.Text.Trim();
+        UiSettings.Save();
+        State.RaiseStreamSettings();
+    }
+
+    private void OnStreamKeyChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingStream)
+        {
+            return;
+        }
+        UiSettings.Current.StreamKeyProtected = SecretStore.Protect(StreamKeyBox.Password.Trim());
+        UiSettings.Save();
+        State.RaiseStreamSettings();
+    }
+
+    private void OnReplayStartupClick(object sender, RoutedEventArgs e)
+    {
+        UiSettings.Current.ReplayOnStartup = ReplayStartupSwitch.IsChecked == true;
+        UiSettings.Save();
+    }
 
     private async void OnReplayClick(object sender, RoutedEventArgs e)
     {

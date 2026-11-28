@@ -9,6 +9,8 @@ add_executable(dk_tests
     test_annexb.cpp
     test_audio.cpp
     test_replay.cpp
+    test_scene.cpp
+    test_trim.cpp
 )
 target_link_libraries(dk_tests PRIVATE dkcore Catch2::Catch2WithMain)
 

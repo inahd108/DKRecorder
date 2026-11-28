@@ -57,6 +57,11 @@ private:
     nlohmann::json handleAudioSet(const nlohmann::json& params);
     nlohmann::json handleReplaySet(const nlohmann::json& params);
     nlohmann::json handleReplaySave(const nlohmann::json& params);
+    nlohmann::json handleStreamStart(const nlohmann::json& params);
+    nlohmann::json handleStreamStop();
+    nlohmann::json handleSceneSet(const nlohmann::json& params);
+    nlohmann::json handleClipTrim(const nlohmann::json& params);
+    bool audioNeededLocked(); // a client is connected, or something records, buffers or streams
 
     // pipelineMutex_ held by callers.
     void applyReplayLocked();
@@ -97,6 +102,8 @@ private:
     bool hotkeyRegistered_ = false;
 
     std::thread statsThread_;
+    std::mutex jobsMutex_;
+    std::vector<std::thread> jobs_; // clip trims, joined on stop
     HANDLE stopEvent_ = nullptr;
 };
 

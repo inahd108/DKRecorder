@@ -75,12 +75,12 @@ public sealed partial class AppState
         ? $"{_replayHotkey} saves a clip from anywhere, even inside a full-screen game, with the DKRecorder window closed."
         : $"{_replayHotkey} is already used by another app (NVIDIA's overlay uses it too). Save clips with the button instead.";
 
-    /// <summary>Pushes the saved replay setting to a freshly connected engine.</summary>
+    /// <summary>On connect: starts the replay buffer if "start when DKRecorder opens" is on, else reads its state.</summary>
     private async Task RestoreReplayAsync()
     {
         try
         {
-            if (UiSettings.Current.ReplayEnabled)
+            if (UiSettings.Current.ReplayOnStartup)
             {
                 ApplyReplayState(await Engine.InvokeAsync("replay.set", ReplayParameters(true)));
             }

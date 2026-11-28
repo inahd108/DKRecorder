@@ -73,5 +73,17 @@ public sealed partial class ConsoleLayout : UserControl, ILayoutView
     private async void OnSaveClip(object sender, RoutedEventArgs e) => await UiActions.SaveClipAsync();
     private async void OnGoLive(object sender, RoutedEventArgs e) => await UiActions.GoLiveAsync();
     private void OnSettings(object sender, RoutedEventArgs e) => UiActions.OpenSettings();
-    private void OnNotYet(object sender, RoutedEventArgs e) => App.Window?.Notify("Editing scenes arrives with the studio milestone.");
+    private void OnSceneClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is SceneEntry scene)
+        {
+            State.Scene.SwitchTo(scene);
+        }
+    }
+
+    private void OnAddScene(object sender, RoutedEventArgs e)
+    {
+        var scene = State.Scene.AddScene();
+        App.Window?.Notify($"Added “{scene.Name}”. Add images and text to it in the Studio layout.");
+    }
 }

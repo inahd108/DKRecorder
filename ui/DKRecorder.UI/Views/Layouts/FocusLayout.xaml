@@ -65,16 +65,11 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Padding="10,0" Style="{StaticResource DkGhostButtonStyle}" Foreground="{ThemeResource DkTextBrush}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock x:Name="SceneName" FontSize="15" FontWeight="SemiBold" Text="Tutorial" />
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{x:Bind State.Scene.Active.Name, Mode=OneWay}" />
                             <controls:DkIcon Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="chevron" Size="14" />
                         </StackPanel>
                         <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                <MenuFlyoutItem Click="OnScene" Text="Tutorial" />
-                                <MenuFlyoutItem Click="OnScene" Text="Gameplay" />
-                                <MenuFlyoutItem Click="OnScene" Text="Meeting" />
-                                <MenuFlyoutItem Click="OnScene" Text="Starting soon" />
-                            </MenuFlyout>
+                            <MenuFlyout x:Name="SceneMenu" Opening="OnSceneMenuOpening" Placement="BottomEdgeAlignedLeft" />
                         </Button.Flyout>
                     </Button>
                     <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}">
@@ -105,7 +100,7 @@
                                     <controls:LevelMeter Width="30" VerticalAlignment="Center" Value="{x:Bind State.Audio.Mic.Level, Mode=OneWay}" />
                                 </StackPanel>
                             </ToggleButton>
-                            <ToggleButton Width="44" Height="44" AutomationProperties.Name="Camera" BorderThickness="0" CornerRadius="12" Style="{StaticResource DkChipToggleStyle}" ToolTipService.ToolTip="Camera"><controls:DkIcon Kind="camera" Size="18" /></ToggleButton>
+                            <ToggleButton x:Name="CameraDockToggle" Width="44" Height="44" AutomationProperties.Name="Webcam" BorderThickness="0" Click="OnCameraToggle" CornerRadius="12" Style="{StaticResource DkChipToggleStyle}" ToolTipService.ToolTip="Webcam on or off"><controls:DkIcon Kind="camera" Size="18" /></ToggleButton>
                             <ToggleButton Width="44" Height="44" AutomationProperties.Name="Desktop audio" BorderThickness="0" Click="OnSourceToggle" CornerRadius="12" IsChecked="{x:Bind State.Audio.Desktop.Enabled, Mode=OneWay}" Style="{StaticResource DkChipToggleStyle}" Tag="desktop" ToolTipService.ToolTip="{x:Bind State.Audio.Desktop.StatusText, Mode=OneWay}"><controls:DkIcon Kind="speaker" Size="18" /></ToggleButton>
                             <Rectangle Width="1" Height="32" Fill="{ThemeResource DkBorderStrongBrush}" />
                             <Button x:Name="RecordButton" Width="48" Height="48" Padding="0" AutomationProperties.Name="Start recording" Background="Transparent" BorderBrush="{ThemeResource DkLiveBrush}" BorderThickness="2" Click="OnRecord" CornerRadius="24" MinHeight="0" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="Start or stop recording">
@@ -130,13 +125,23 @@
                     <StackPanel Spacing="6">
                         <Grid Margin="0,0,0,4">
                             <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="Layers" />
-                            <Button HorizontalAlignment="Right" Width="28" Height="28" AutomationProperties.Name="Add layer" Background="{ThemeResource DkSurfaceBrush}" Click="OnNotYet" Style="{StaticResource DkIconButtonStyle}"><controls:DkIcon Foreground="{ThemeResource DkTextBrush}" Kind="plus" Size="14" /></Button>
+                            <Button HorizontalAlignment="Right" Width="28" Height="28" AutomationProperties.Name="Add layer" Background="{ThemeResource DkSurfaceBrush}" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="Add an image, text or colour block">
+                                <controls:DkIcon Foreground="{ThemeResource DkTextBrush}" Kind="plus" Size="14" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuFlyoutItem Click="OnAddLayer" Tag="image" Text="Image…" />
+                                        <MenuFlyoutItem Click="OnAddLayer" Tag="text" Text="Text" />
+                                        <MenuFlyoutItem Click="OnAddLayer" Tag="color" Text="Colour block" />
+                                        <MenuFlyoutItem Click="OnAddLayer" Tag="camera" Text="Webcam" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
                         </Grid>
                         <Grid Padding="10" Background="{ThemeResource DkSelectedBrush}" ColumnSpacing="12" CornerRadius="10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <Border Width="32" Height="32" Background="{ThemeResource DkAccentSoftBrush}" CornerRadius="9"><controls:DkIcon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkAccentBrush}" Kind="monitor" Size="16" /></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{x:Bind State.CaptureTargetText, Mode=OneWay}" TextTrimming="CharacterEllipsis" /><TextBlock Style="{StaticResource DkMutedStyle}"><Run Text="{x:Bind State.CaptureMode, Mode=OneWay}" /><Run Text=" capture · " /><Run Text="{x:Bind State.CaptureFpsText, Mode=OneWay}" /></TextBlock></StackPanel>
-                            <ToggleButton Grid.Column="2" AutomationProperties.Name="Capture visible" IsChecked="True" Style="{StaticResource DkSwitchStyle}" />
+                            <ToggleButton x:Name="CaptureVisibleSwitch" Grid.Column="2" AutomationProperties.Name="Capture visible" Click="OnCaptureVisibleClick" IsChecked="True" Style="{StaticResource DkSwitchStyle}" />
                         </Grid>
                         <Grid Padding="10" ColumnSpacing="12">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -159,8 +164,8 @@
                         <Grid Padding="10" ColumnSpacing="12">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <Border Width="32" Height="32" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="9"><controls:DkIcon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="camera" Size="16" /></Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Camera" /><TextBlock Style="{StaticResource DkMutedStyle}" Text="Not added" /></StackPanel>
-                            <ToggleButton Grid.Column="2" AutomationProperties.Name="Camera on" Style="{StaticResource DkSwitchStyle}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Webcam" /><TextBlock x:Name="CameraStatus" Style="{StaticResource DkMutedStyle}" Text="Not added" TextTrimming="CharacterEllipsis" /></StackPanel>
+                            <ToggleButton x:Name="CameraLayerSwitch" Grid.Column="2" AutomationProperties.Name="Webcam on" Click="OnCameraToggle" Style="{StaticResource DkSwitchStyle}" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -198,10 +203,12 @@
         <!-- Stream -->
         <StackPanel x:Name="StreamSection" Grid.Row="1" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Visibility="Collapsed">
             <controls:DkIcon HorizontalAlignment="Center" Foreground="{ThemeResource DkAccentBrush}" Kind="broadcast" Size="32" />
-            <TextBlock HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold" Text="Go live" />
-            <TextBlock HorizontalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Stream to Twitch, YouTube or any RTMP or SRT server, to several at once from a single encode." TextAlignment="Center" TextWrapping="WrapWholeWords" />
-            <Button HorizontalAlignment="Center" Click="OnGoLive" Style="{StaticResource DkPrimaryButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="8"><controls:DkIcon Kind="broadcast" Size="15" /><TextBlock Text="Set up streaming" /></StackPanel>
+            <TextBlock HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold" Text="{x:Bind State.GoLiveText, Mode=OneWay}" />
+            <TextBlock HorizontalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Stream to Twitch, YouTube or any RTMP server. The stream has its own encoder, so it runs alongside recording and the replay buffer." TextAlignment="Center" TextWrapping="WrapWholeWords" />
+            <TextBlock HorizontalAlignment="Center" FontFamily="{ThemeResource DkMonoFont}" Foreground="{ThemeResource DkLiveBrush}" Text="{x:Bind State.LiveBadgeText, Mode=OneWay}" />
+            <TextBlock HorizontalAlignment="Center" FontFamily="{ThemeResource DkMonoFont}" FontSize="12" Foreground="{ThemeResource DkTextMutedBrush}" Text="{x:Bind State.StreamStatusText, Mode=OneWay}" />
+            <Button HorizontalAlignment="Center" AutomationProperties.Name="{x:Bind State.GoLiveText, Mode=OneWay}" Click="OnGoLive" Style="{StaticResource DkPrimaryButtonStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="8"><controls:DkIcon Kind="broadcast" Size="15" /><TextBlock Text="{x:Bind State.GoLiveText, Mode=OneWay}" /></StackPanel>
             </Button>
         </StackPanel>
 

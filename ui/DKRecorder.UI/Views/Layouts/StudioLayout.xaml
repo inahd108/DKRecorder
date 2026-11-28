@@ -115,8 +115,8 @@
                 <Button x:Name="RecordButton" AutomationProperties.Name="Start recording" Click="OnRecord" MinHeight="34" MinWidth="104" Style="{StaticResource DkLiveButtonStyle}" ToolTipService.ToolTip="Start or stop recording">
                     <StackPanel Orientation="Horizontal" Spacing="8"><controls:DkIcon x:Name="RecordIcon" Kind="dot" Filled="True" Size="14" /><TextBlock x:Name="RecordLabel" Text="Record" /></StackPanel>
                 </Button>
-                <Button AutomationProperties.Name="Go live" Click="OnGoLive" MinHeight="34" Style="{StaticResource DkAccentOutlineButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8"><controls:DkIcon Kind="broadcast" Size="15" /><TextBlock Text="Go live" /></StackPanel>
+                <Button AutomationProperties.Name="{x:Bind State.GoLiveText, Mode=OneWay}" Click="OnGoLive" MinHeight="34" Style="{StaticResource DkAccentOutlineButtonStyle}" ToolTipService.ToolTip="{x:Bind State.StreamStatusText, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource DkLiveBrush}" Opacity="{x:Bind State.LiveDotOpacity, Mode=OneWay}" /><controls:DkIcon Kind="broadcast" Size="15" /><TextBlock Text="{x:Bind State.GoLiveText, Mode=OneWay}" /><TextBlock FontFamily="{ThemeResource DkMonoFont}" FontSize="11" Foreground="{ThemeResource DkLiveBrush}" Text="{x:Bind State.LiveBadgeText, Mode=OneWay}" VerticalAlignment="Center" /></StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
@@ -139,47 +139,75 @@
                 </Grid.RowDefinitions>
                 <Grid Padding="14,0,8,0" BorderBrush="{ThemeResource DkDividerBrush}" BorderThickness="0,0,0,1">
                     <TextBlock Style="{StaticResource DkPanelHeaderStyle}" Text="SCENES" />
-                    <Button HorizontalAlignment="Right" Width="24" Height="24" AutomationProperties.Name="Add scene" Click="OnNotYet" Style="{StaticResource DkIconButtonStyle}"><controls:DkIcon Kind="plus" Size="14" /></Button>
+                    <Button HorizontalAlignment="Right" Width="24" Height="24" AutomationProperties.Name="Add scene" Click="OnAddScene" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="New scene"><controls:DkIcon Kind="plus" Size="14" /></Button>
                 </Grid>
-                <StackPanel Grid.Row="1" Padding="6" Spacing="2">
-                    <RadioButton GroupName="SceneA" IsChecked="True" Style="{StaticResource DkRowStyle}">
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="22" Background="{ThemeResource DkAccentSoftBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="3" />
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Tutorial" />
-                            <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource DkAccentBrush}" Text="PROGRAM" />
-                        </Grid>
-                    </RadioButton>
-                    <RadioButton GroupName="SceneA" Style="{StaticResource DkRowStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><Border Width="40" Height="22" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="3" /><TextBlock VerticalAlignment="Center" Text="Gameplay" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton GroupName="SceneA" Style="{StaticResource DkRowStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><Border Width="40" Height="22" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="3" /><TextBlock VerticalAlignment="Center" Text="Meeting" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton GroupName="SceneA" Style="{StaticResource DkRowStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><Border Width="40" Height="22" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="3" /><TextBlock VerticalAlignment="Center" Text="Starting soon" /></StackPanel>
-                    </RadioButton>
-                </StackPanel>
+                <ScrollViewer Grid.Row="1" MaxHeight="196" VerticalScrollBarVisibility="Auto">
+                    <ItemsRepeater x:Name="ScenesRepeater" Margin="6" ItemsSource="{x:Bind State.Scene.Scenes}">
+                        <ItemsRepeater.Layout><StackLayout Spacing="2" /></ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="services:SceneEntry">
+                                <RadioButton GroupName="Scenes" MinHeight="40" Click="OnSceneClick" DoubleTapped="OnSceneDoubleTapped" IsChecked="{x:Bind IsActive, Mode=OneWay}" Style="{StaticResource DkRowStyle}" Tag="{x:Bind}" ToolTipService.ToolTip="Double-click to rename. Right-click for more.">
+                                    <RadioButton.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Click="OnRenameScene" Tag="{x:Bind}" Text="Rename…" />
+                                            <MenuFlyoutItem Click="OnDuplicateScene" Tag="{x:Bind}" Text="Duplicate" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Click="OnDeleteScene" Tag="{x:Bind}" Text="Delete" />
+                                        </MenuFlyout>
+                                    </RadioButton.ContextFlyout>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <Border Width="36" Height="22" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="3">
+                                            <controls:DkIcon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}" Kind="layout" Size="12" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="{x:Bind LayerSummary, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource DkAccentBrush}" Text="PROGRAM" Visibility="{x:Bind IsActive, Mode=OneWay}" />
+                                    </Grid>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
                 <Grid Grid.Row="2" Padding="14,0,8,0" BorderBrush="{ThemeResource DkDividerBrush}" BorderThickness="0,1,0,1">
                     <TextBlock Style="{StaticResource DkPanelHeaderStyle}" Text="SOURCES" />
-                    <Button HorizontalAlignment="Right" Width="24" Height="24" AutomationProperties.Name="Add source" Click="OnNotYet" Style="{StaticResource DkIconButtonStyle}"><controls:DkIcon Kind="plus" Size="14" /></Button>
+                    <Button HorizontalAlignment="Right" Width="24" Height="24" AutomationProperties.Name="Add source" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="Add a source">
+                        <controls:DkIcon Kind="plus" Size="14" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Click="OnAddImage" Text="Image…" />
+                                <MenuFlyoutItem Click="OnAddText" Text="Text" />
+                                <MenuFlyoutItem Click="OnAddColor" Text="Colour block" />
+                                <MenuFlyoutItem Click="OnAddCamera" Text="Webcam" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                 </Grid>
-                <StackPanel Grid.Row="3" Padding="6" Spacing="1">
-                    <RadioButton GroupName="SourceA" IsChecked="True" Style="{StaticResource DkRowStyle}">
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <controls:DkIcon Foreground="{ThemeResource DkAccentBrush}" Kind="monitor" Size="15" />
-                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind State.DisplayName, Mode=OneWay}" />
-                            <TextBlock Grid.Column="2" Style="{StaticResource DkMonoStyle}" FontSize="10" Text="{x:Bind State.DisplayResolution, Mode=OneWay}" />
-                        </Grid>
-                    </RadioButton>
-                    <RadioButton GroupName="SourceA" Style="{StaticResource DkRowStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><controls:DkIcon Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="mic" Size="15" /><TextBlock VerticalAlignment="Center" Text="Microphone" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton GroupName="SourceA" Style="{StaticResource DkRowStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="10"><controls:DkIcon Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="speaker" Size="15" /><TextBlock VerticalAlignment="Center" Text="Desktop audio" /></StackPanel>
-                    </RadioButton>
-                </StackPanel>
+                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                    <ItemsRepeater Margin="6" ItemsSource="{x:Bind State.Scene.Layers}">
+                        <ItemsRepeater.Layout><StackLayout Spacing="1" /></ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="services:SceneLayer">
+                                <RadioButton GroupName="Sources" MinHeight="40" Click="OnLayerClick" IsChecked="{x:Bind IsSelected, Mode=OneWay}" Style="{StaticResource DkRowStyle}" Tag="{x:Bind}">
+                                    <Grid ColumnSpacing="10" Opacity="{x:Bind RowOpacity, Mode=OneWay}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <controls:DkIcon VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Kind="{x:Bind IconKind}" Size="15" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="{x:Bind Detail, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <controls:DkIcon Grid.Column="2" VerticalAlignment="Center" Foreground="{ThemeResource DkWarningBrush}" Kind="warning" Size="14" Visibility="{x:Bind HasError, Mode=OneWay}" />
+                                        <Button Grid.Column="3" Width="26" Height="26" AutomationProperties.Name="Show or hide" Click="OnLayerEye" Style="{StaticResource DkIconButtonStyle}" Tag="{x:Bind}" ToolTipService.ToolTip="Show or hide">
+                                            <controls:DkIcon Kind="{x:Bind EyeIcon, Mode=OneWay}" Size="14" />
+                                        </Button>
+                                    </Grid>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
             </Grid>
 
             <!-- Program monitor -->
@@ -190,12 +218,33 @@
                 </Grid.RowDefinitions>
                 <controls:AspectRatioPanel Margin="18">
                     <Border BorderBrush="{ThemeResource DkBorderBrush}" BorderThickness="1">
-                        <controls:PreviewPanel ShowBadge="False" />
+                        <Grid>
+                            <controls:PreviewPanel ShowBadge="False" />
+                            <!-- Drawn over the engine's frames: click a layer to select it, drag to move, drag a corner to resize. -->
+                            <Canvas
+                                x:Name="SceneOverlay"
+                                AutomationProperties.AccessibilityView="Control"
+                                AutomationProperties.Name="Scene editor: click a layer to select it, drag to move, drag a corner to resize"
+                                Background="Transparent"
+                                PointerCaptureLost="OnOverlayReleased"
+                                PointerExited="OnOverlayExited"
+                                PointerMoved="OnOverlayMoved"
+                                PointerPressed="OnOverlayPressed"
+                                PointerReleased="OnOverlayReleased"
+                                SizeChanged="OnOverlaySizeChanged">
+                                <Rectangle x:Name="HoverBox" IsHitTestVisible="False" Stroke="{ThemeResource DkTextSecondaryBrush}" StrokeDashArray="3,2" StrokeThickness="1" Visibility="Collapsed" />
+                                <Rectangle x:Name="SelectionBox" IsHitTestVisible="False" Stroke="{ThemeResource DkAccentBrush}" StrokeThickness="1.5" Visibility="Collapsed" />
+                                <Rectangle x:Name="HandleTL" Width="9" Height="9" Fill="{ThemeResource DkAccentBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+                                <Rectangle x:Name="HandleTR" Width="9" Height="9" Fill="{ThemeResource DkAccentBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+                                <Rectangle x:Name="HandleBL" Width="9" Height="9" Fill="{ThemeResource DkAccentBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+                                <Rectangle x:Name="HandleBR" Width="9" Height="9" Fill="{ThemeResource DkAccentBrush}" IsHitTestVisible="False" Visibility="Collapsed" />
+                            </Canvas>
+                        </Grid>
                     </Border>
                 </controls:AspectRatioPanel>
                 <Grid Grid.Row="1" Padding="14,0" BorderBrush="{ThemeResource DkDividerBrush}" BorderThickness="0,1,0,0" ColumnSpacing="14">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock VerticalAlignment="Center" FontSize="11" Text="Program" />
+                    <TextBlock VerticalAlignment="Center" FontSize="11"><Run Text="Program" /><Run Foreground="{ThemeResource DkTextSecondaryBrush}" Text=" · " /><Run Text="{x:Bind State.Scene.Active.Name, Mode=OneWay}" /></TextBlock>
                     <TextBlock Grid.Column="1" Style="{StaticResource DkMonoStyle}" FontSize="11" Text="1920×1080" />
                     <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}">
                         <Run Text="Preview" /> <Run Text="{x:Bind State.PreviewFpsText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{x:Bind State.PreviewAdapterName, Mode=OneWay}" />
@@ -208,10 +257,114 @@
                 <Grid.RowDefinitions><RowDefinition Height="34" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Grid Padding="14,0" BorderBrush="{ThemeResource DkDividerBrush}" BorderThickness="0,0,0,1">
                     <TextBlock Style="{StaticResource DkPanelHeaderStyle}" Text="INSPECTOR" />
-                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="{x:Bind State.DisplayName, Mode=OneWay}" />
+                    <TextBlock x:Name="InspectorTitle" MaxWidth="180" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <ScrollViewer Grid.Row="1">
                     <StackPanel Padding="14" Spacing="18">
+                        <!-- The selected layer: content, placement, opacity and stacking order -->
+                        <StackPanel x:Name="LayerInspector" Spacing="18">
+                            <StackPanel x:Name="TextSection" Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Text" />
+                                <TextBox x:Name="LayerTextBox" MinHeight="60" MaxHeight="140" AcceptsReturn="True" AutomationProperties.Name="Text" Style="{StaticResource DkTextBoxStyle}" TextChanged="OnLayerTextChanged" TextWrapping="Wrap" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Size" />
+                                    <Slider x:Name="FontSizeSlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Text size" Maximum="200" Minimum="16" StepFrequency="1" ValueChanged="OnFontSizeChanged" />
+                                    <TextBlock x:Name="FontSizeText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                                </Grid>
+                                <Grid>
+                                    <TextBlock VerticalAlignment="Center" Text="Bold" />
+                                    <ToggleButton x:Name="BoldSwitch" HorizontalAlignment="Right" AutomationProperties.Name="Bold" Click="OnBoldClick" Style="{StaticResource DkSwitchStyle}" />
+                                </Grid>
+                                <StackPanel x:Name="TextColorSwatches" Orientation="Horizontal" Spacing="6" />
+                            </StackPanel>
+                            <StackPanel x:Name="ImageSection" Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Image" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ImagePathText" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource DkTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" MinHeight="28" Click="OnReplaceImage" Content="Replace…" Style="{StaticResource DkButtonStyle}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel x:Name="FillSection" Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Colour" />
+                                <StackPanel x:Name="FillSwatches" Orientation="Horizontal" Spacing="6" />
+                            </StackPanel>
+                            <StackPanel x:Name="CameraSection" Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Camera" />
+                                <StackPanel x:Name="CameraList" Spacing="4" />
+                                <Grid>
+                                    <TextBlock VerticalAlignment="Center" Text="Mirror" />
+                                    <ToggleButton x:Name="MirrorSwitch" HorizontalAlignment="Right" AutomationProperties.Name="Mirror the camera" Click="OnMirrorClick" Style="{StaticResource DkSwitchStyle}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Position" />
+                                <Grid x:Name="FitRow">
+                                    <TextBlock VerticalAlignment="Center" Text="Fill the canvas" />
+                                    <ToggleButton x:Name="FitSwitch" HorizontalAlignment="Right" AutomationProperties.Name="Fill the canvas" Click="OnFitClick" Style="{StaticResource DkSwitchStyle}" />
+                                </Grid>
+                                <Grid x:Name="PlacementRow" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Border Padding="4" Background="{ThemeResource DkPreviewBgBrush}" BorderBrush="{ThemeResource DkBorderStrongBrush}" BorderThickness="1" CornerRadius="4">
+                                        <Grid x:Name="AnchorGrid" Width="102" Height="58" ColumnSpacing="3" RowSpacing="3" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock x:Name="AnchorText" />
+                                        <TextBlock FontSize="11" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Where it sits on the canvas" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel x:Name="MarginRow" Spacing="8" ToolTipService.ToolTip="Distance from the chosen edge (from the centre line when centred). Or drag the layer on the preview.">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Offset X" />
+                                        <Slider x:Name="OffsetXSlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Horizontal offset" Maximum="1920" Minimum="-960" StepFrequency="2" ValueChanged="OnOffsetXChanged" />
+                                        <TextBlock x:Name="OffsetXText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Offset Y" />
+                                        <Slider x:Name="OffsetYSlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Vertical offset" Maximum="1080" Minimum="-540" StepFrequency="2" ValueChanged="OnOffsetYChanged" />
+                                        <TextBlock x:Name="OffsetYText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="SizeSection" Spacing="8">
+                                <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Size" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Width" />
+                                    <Slider x:Name="WidthSlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Width" Maximum="1920" Minimum="0" StepFrequency="8" ValueChanged="OnWidthChanged" />
+                                    <TextBlock x:Name="WidthText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                                </Grid>
+                                <Grid x:Name="HeightRow" ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Height" />
+                                    <Slider x:Name="HeightSlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Height" Maximum="1080" Minimum="0" StepFrequency="4" ValueChanged="OnHeightChanged" />
+                                    <TextBlock x:Name="HeightText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                                </Grid>
+                            </StackPanel>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Opacity" />
+                                <Slider x:Name="OpacitySlider" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Opacity" Maximum="100" Minimum="0" StepFrequency="1" ValueChanged="OnOpacityChanged" />
+                                <TextBlock x:Name="OpacityText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="11" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="MoveUpButton" MinHeight="28" Padding="10,0" AutomationProperties.Name="Bring forward" Click="OnMoveUp" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="Bring forward (up the list)">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><controls:DkIcon Kind="arrow-up" Size="13" /><TextBlock Text="Forward" /></StackPanel>
+                                </Button>
+                                <Button x:Name="MoveDownButton" MinHeight="28" Padding="10,0" AutomationProperties.Name="Send backward" Click="OnMoveDown" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="Send backward (down the list)">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><controls:DkIcon Kind="arrow-down" Size="13" /><TextBlock Text="Back" /></StackPanel>
+                                </Button>
+                                <Button x:Name="DeleteLayerButton" MinHeight="28" Padding="10,0" AutomationProperties.Name="Delete layer" Click="OnDeleteLayer" Style="{StaticResource DkButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><controls:DkIcon Kind="trash" Size="13" /><TextBlock Text="Delete" /></StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- The capture: real facts about what's being captured -->
+                        <StackPanel x:Name="CaptureInspector" Spacing="18">
                         <StackPanel Spacing="10">
                             <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Source" />
                             <Grid ColumnSpacing="8" RowSpacing="8">
@@ -233,16 +386,9 @@
                             <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Capture" />
                             <Grid>
                                 <TextBlock VerticalAlignment="Center" Text="Show cursor" />
-                                <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Show cursor" IsChecked="True" Style="{StaticResource DkSwitchStyle}" />
+                                <ToggleButton x:Name="CursorSwitch" HorizontalAlignment="Right" AutomationProperties.Name="Show cursor" Click="OnCursorClick" Style="{StaticResource DkSwitchStyle}" />
                             </Grid>
-                            <Grid>
-                                <TextBlock VerticalAlignment="Center" Text="Highlight clicks" />
-                                <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Highlight clicks" Style="{StaticResource DkSwitchStyle}" />
-                            </Grid>
-                            <Grid>
-                                <TextBlock VerticalAlignment="Center" Text="Capture rate follows output" />
-                                <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Capture rate follows output" IsChecked="True" Style="{StaticResource DkSwitchStyle}" />
-                            </Grid>
+                            <TextBlock FontSize="12" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Captures at the output frame rate, never faster: no wasted work." TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="GPU placement" />
@@ -254,6 +400,7 @@
                                 <TextBlock Grid.Row="1" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Preview" />
                                 <TextBlock Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Text="{x:Bind State.PreviewAdapterName, Mode=OneWay}" />
                             </Grid>
+                        </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -304,6 +451,7 @@
                 <TextBlock Style="{StaticResource DkMonoStyle}" FontSize="11"><Run Text="Capture " /><Run Text="{x:Bind State.CaptureFpsText, Mode=OneWay}" /></TextBlock>
                 <TextBlock Style="{StaticResource DkMonoStyle}" FontSize="11"><Run Text="Preview " /><Run Text="{x:Bind State.PreviewFpsText, Mode=OneWay}" /></TextBlock>
                 <TextBlock Style="{StaticResource DkMonoStyle}" FontSize="11" Text="{x:Bind State.ReplayShortText, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource DkMonoStyle}" FontSize="11" Text="{x:Bind State.StreamStatusText, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource DkMonoStyle}" FontSize="11" Foreground="{ThemeResource DkLiveBrush}" Text="{x:Bind State.RecordingDetailText, Mode=OneWay}" />
             </StackPanel>
             <TextBlock HorizontalAlignment="Right" Style="{StaticResource DkMonoStyle}" FontSize="11"><Run Text="Disk " /><Run Text="{x:Bind State.DiskFreeText, Mode=OneWay}" /></TextBlock>

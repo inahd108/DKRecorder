@@ -57,13 +57,13 @@ public:
     // The process whose audio "app audio" records (the captured window's or game's). 0 = none.
     void setAppTarget(DWORD pid);
 
-    // Encoding (recordings and the replay buffer share one session). prepareRecording() fixes the track
-    // layout for the next session and returns the track names (empty when audio isn't running).
-    // attach/detach take QPC ticks: the session's video pts 0, and the moment it stops. detach waits until
-    // the mixer has passed the stop time (about 70 ms).
-    std::vector<std::string> prepareRecording();
+    // Encode sessions fed with audio: recordings and the replay buffer share one (every track), a live
+    // stream has its own (the mix only). prepareRecording() fixes the track layout for the next attach and
+    // returns the track names (empty when audio isn't running). attach/detach take QPC ticks: the session's
+    // video pts 0, and the moment it stops. detach waits until the mixer has passed the stop time (~70 ms).
+    std::vector<std::string> prepareRecording(bool mixOnly = false);
     void attachRecorder(output::EncodeSession* session, int64_t startTicks);
-    void detachRecorder(int64_t stopTicks);
+    void detachRecorder(output::EncodeSession* session, int64_t stopTicks);
 
 private:
     struct Source;
@@ -71,7 +71,8 @@ private:
 
     void mixLoop();
     void mixBlock(int64_t head);
-    void deliverLocked(int64_t head);
+    struct Attachment;
+    void deliverLocked(Attachment& a, int64_t head);
     void emitLevels();
     void housekeeping();
 
@@ -105,12 +106,15 @@ private:
     std::string lastStateSignature_;
     std::atomic<bool> defaultChanged_[2] = {false, false}; // Flow::Input, Flow::Output
 
+    struct Attachment {
+        output::EncodeSession* session = nullptr;
+        int64_t startFrame = 0;
+        int64_t stopFrame = std::numeric_limits<int64_t>::max();
+        std::vector<size_t> layout; // source indices for tracks 2..n
+        std::vector<const float*> trackPtrs;
+    };
     std::mutex recMutex_;
-    output::EncodeSession* recorder_ = nullptr;
-    int64_t recStartFrame_ = 0;
-    int64_t recStopFrame_ = std::numeric_limits<int64_t>::max();
-    std::vector<size_t> recLayout_;
-    std::vector<const float*> trackPtrs_;
+    std::vector<Attachment> attachments_;
 
     DeviceWatcher* watcher_ = nullptr; // default-device notifications, registered while running
 };

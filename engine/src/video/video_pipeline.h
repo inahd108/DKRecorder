@@ -6,7 +6,10 @@
 #include "output/encode_session.h"
 #include "output/file_recording.h"
 #include "output/replay_buffer.h"
+#include "output/stream_output.h"
+#include "video/compositor.h"
 #include "video/preview_presenter.h"
+#include "video/scene.h"
 
 #include <nlohmann/json.hpp>
 
@@ -110,6 +113,27 @@ public:
     // "replay.failed" follows. Returns the clip's length, or fails if nothing is buffered yet.
     bool saveReplay(int seconds, const std::filesystem::path& path, double& clipSeconds, std::string& error);
 
+    // Live streaming over RTMP(S). Its own encoder session in constant-bitrate H.264 (what Twitch and
+    // YouTube expect), fed from the same frames and audio as recordings and the replay buffer.
+    struct StreamOptions {
+        std::string server; // rtmp://host/app or rtmps://...
+        std::string key;    // never logged
+        uint32_t kbps = 6000;
+        audio::AudioEngine* audio = nullptr;
+    };
+    bool startStream(const StreamOptions& options, std::string& error);
+    void stopStream();
+    bool streaming();
+
+    // The studio scene drawn into recordings, the replay buffer, the stream and the preview. Kept across
+    // pipeline restarts. Returns each layer's natural size and any load error; layers are only loaded
+    // (and `applied` set) while the pipeline runs, otherwise when it next starts.
+    // Not concurrent with start()/stop() (the host serializes them).
+    std::vector<Compositor::LayerInfo> setScene(const Scene& scene, bool& applied);
+
+    // Mouse pointer in the capture. Kept across pipeline restarts and capture target changes.
+    void setCursor(bool show);
+
     nlohmann::json stats();
 
 private:
@@ -141,9 +165,15 @@ private:
     std::string targetName_;
     DWORD targetPid_ = 0; // captureMutex_
     std::vector<DWORD> excluded_;
+    bool cursor_ = true; // captureMutex_
 
     std::mutex previewMutex_;
     std::unique_ptr<PreviewPresenter> preview_;
+
+    // Created in start() before the render thread, destroyed in stop() after it: the render thread uses it
+    // without a lock. Null if it couldn't initialize (then everything is pass-through).
+    std::unique_ptr<Compositor> compositor_;
+    Scene scene_ = Scene::captureOnly();
 
     // The encode session and its outputs. sessionMutex_ guards the pointers; the render thread holds it
     // while it feeds the session. Starting and stopping happen on the IPC thread, one at a time.
@@ -157,6 +187,14 @@ private:
     uint64_t recordingDroppedBase_ = 0; // session counters when the recording started
     uint64_t recordingLaggedBase_ = 0;
     std::shared_ptr<output::ReplayBuffer> replay_;
+
+    // The live stream's encoder and sender (sessionMutex_).
+    std::unique_ptr<output::EncodeSession> streamSession_;
+    std::shared_ptr<output::StreamOutput> stream_;
+    bool streamStarting_ = false;
+    int64_t streamStartTicks_ = 0;
+    int64_t lastStreamIndex_ = -1;
+    audio::AudioEngine* streamAudio_ = nullptr;
 
     // Background jobs (remuxing recordings, writing clips). Finished ones are joined and dropped as new
     // ones start.

@@ -151,7 +151,7 @@ void AudioEngine::stop() {
     }
     {
         std::lock_guard lock(recMutex_);
-        recorder_ = nullptr;
+        attachments_.clear();
     }
     SetEvent(stopEvent_);
     mixThread_.join();
@@ -347,14 +347,14 @@ void AudioEngine::setAppTarget(DWORD pid) {
     }
 }
 
-std::vector<std::string> AudioEngine::prepareRecording() {
+std::vector<std::string> AudioEngine::prepareRecording(bool mixOnly) {
     std::lock_guard lock(mutex_);
     nextLayout_.clear();
     if (!captureActive_) {
         return {};
     }
     std::vector<std::string> names{"Mix"};
-    if (multitrack_) {
+    if (multitrack_ && !mixOnly) {
         for (size_t i = 0; i < sources_.size(); ++i) {
             if (sources_[i]->active) {
                 names.push_back(labelLocked(*sources_[i]));
@@ -375,28 +375,32 @@ void AudioEngine::attachRecorder(output::EncodeSession* recorder, int64_t startT
     if (!running() || !recorder || recorder->audioTrackCount() == 0) {
         return;
     }
-    recorder_ = recorder;
-    recStartFrame_ = frameOfHns(ticksToHns(startTicks));
-    recStopFrame_ = std::numeric_limits<int64_t>::max();
-    recLayout_ = std::move(layout);
-    trackPtrs_.assign(1 + recLayout_.size(), nullptr);
+    Attachment a;
+    a.session = recorder;
+    a.startFrame = frameOfHns(ticksToHns(startTicks));
+    a.layout = std::move(layout);
+    a.trackPtrs.assign(1 + a.layout.size(), nullptr);
+    attachments_.push_back(std::move(a));
 }
 
-void AudioEngine::detachRecorder(int64_t stopTicks) {
+void AudioEngine::detachRecorder(output::EncodeSession* session, int64_t stopTicks) {
+    int64_t stopFrame = 0;
     {
         std::lock_guard lock(recMutex_);
-        if (!recorder_) {
+        auto it = std::find_if(attachments_.begin(), attachments_.end(),
+                               [session](const Attachment& a) { return a.session == session; });
+        if (it == attachments_.end()) {
             return;
         }
-        recStopFrame_ = frameOfHns(ticksToHns(stopTicks));
+        stopFrame = it->stopFrame = frameOfHns(ticksToHns(stopTicks));
     }
     // Let the mixer reach the stop time so audio and video end together.
     const int64_t deadline = clock::nowTicks() + clock::frequency() * 3 / 10;
-    while (running() && mixHead_.load() < recStopFrame_ && clock::nowTicks() < deadline) {
+    while (running() && mixHead_.load() < stopFrame && clock::nowTicks() < deadline) {
         Sleep(5);
     }
     std::lock_guard lock(recMutex_);
-    recorder_ = nullptr;
+    std::erase_if(attachments_, [session](const Attachment& a) { return a.session == session; });
 }
 
 void AudioEngine::mixLoop() {
@@ -420,7 +424,7 @@ void AudioEngine::mixLoop() {
         bool recording;
         {
             std::lock_guard lock(recMutex_);
-            recording = recorder_ != nullptr;
+            recording = !attachments_.empty();
         }
         if (!recording && target - head > kSampleRate * 2) {
             head = target - kTickFrames; // woke from sleep or a long stall: don't replay seconds of audio
@@ -485,8 +489,8 @@ void AudioEngine::mixBlock(int64_t head) {
 
     {
         std::lock_guard lock(recMutex_);
-        if (recorder_) {
-            deliverLocked(head);
+        for (auto& a : attachments_) {
+            deliverLocked(a, head);
         }
     }
     if (++meterBlocks_ >= kMeterBlocks) {
@@ -495,25 +499,25 @@ void AudioEngine::mixBlock(int64_t head) {
     }
 }
 
-void AudioEngine::deliverLocked(int64_t head) {
+void AudioEngine::deliverLocked(Attachment& a, int64_t head) {
     int offset = 0;
     int count = kTickFrames;
-    if (head < recStartFrame_) {
-        offset = static_cast<int>(std::min<int64_t>(recStartFrame_ - head, kTickFrames));
+    if (head < a.startFrame) {
+        offset = static_cast<int>(std::min<int64_t>(a.startFrame - head, kTickFrames));
         count -= offset;
     }
-    if (head + kTickFrames > recStopFrame_) {
-        count = static_cast<int>(std::min<int64_t>(count, std::max<int64_t>(0, recStopFrame_ - head - offset)));
+    if (head + kTickFrames > a.stopFrame) {
+        count = static_cast<int>(std::min<int64_t>(count, std::max<int64_t>(0, a.stopFrame - head - offset)));
     }
     if (count <= 0) {
         return;
     }
     const size_t skip = static_cast<size_t>(offset) * kChannels;
-    trackPtrs_[0] = mix_.data() + skip;
-    for (size_t k = 0; k < recLayout_.size(); ++k) {
-        trackPtrs_[k + 1] = sources_[recLayout_[k]]->buffer.data() + skip;
+    a.trackPtrs[0] = mix_.data() + skip;
+    for (size_t k = 0; k < a.layout.size(); ++k) {
+        a.trackPtrs[k + 1] = sources_[a.layout[k]]->buffer.data() + skip;
     }
-    recorder_->writeAudio(head + offset - recStartFrame_, trackPtrs_.data(), trackPtrs_.size(), count);
+    a.session->writeAudio(head + offset - a.startFrame, a.trackPtrs.data(), a.trackPtrs.size(), count);
 }
 
 void AudioEngine::emitLevels() {

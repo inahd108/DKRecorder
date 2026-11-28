@@ -1,0 +1,101 @@
+<UserControl
+    x:Class="DKRecorder.Views.ClipView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DKRecorder.Controls"
+    FontFamily="{ThemeResource DkUiFont}"
+    FontSize="13"
+    Foreground="{ThemeResource DkTextBrush}"
+    IsTabStop="True"
+    KeyDown="OnKeyDown">
+
+    <!-- Plays a recording or clip and saves a trimmed copy (lossless, no re-encode). -->
+    <Grid Background="{ThemeResource DkOverlayBrush}" PointerPressed="OnBackdropPressed">
+        <Border
+            MaxWidth="1100"
+            Margin="32"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Center"
+            Background="{ThemeResource DkPanelBrush}"
+            BorderBrush="{ThemeResource DkBorderStrongBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource DkRadiusL}"
+            PointerPressed="OnCardPressed">
+            <Grid Padding="20" RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="MetaText" Style="{StaticResource DkCaptionStyle}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" AutomationProperties.Name="Close" Click="OnClose" Style="{StaticResource DkIconButtonStyle}" ToolTipService.ToolTip="Close (Esc)">
+                        <controls:DkIcon Kind="close" Size="16" />
+                    </Button>
+                </Grid>
+
+                <controls:AspectRatioPanel Grid.Row="1" MaxHeight="560">
+                    <Border Background="Black" CornerRadius="6">
+                        <Grid>
+                            <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="False" Stretch="Uniform" />
+                            <TextBlock x:Name="PlayerError" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                </controls:AspectRatioPanel>
+
+                <!-- Timeline: the kept range is tinted; drag its ends to trim, click or drag elsewhere to seek. -->
+                <Grid Grid.Row="2" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <Button x:Name="PlayButton" Width="36" Height="36" AutomationProperties.Name="Play" Click="OnPlayPause" Style="{StaticResource DkButtonStyle}" Padding="0" ToolTipService.ToolTip="Play or pause (Space)">
+                        <controls:DkIcon x:Name="PlayIcon" Kind="dot" Size="16" />
+                    </Button>
+                    <Grid
+                        x:Name="Timeline"
+                        Grid.Column="1"
+                        Height="40"
+                        Background="Transparent"
+                        PointerCaptureLost="OnTimelineReleased"
+                        PointerMoved="OnTimelineMoved"
+                        PointerPressed="OnTimelinePressed"
+                        PointerReleased="OnTimelineReleased"
+                        SizeChanged="OnTimelineSizeChanged">
+                        <Border Height="8" VerticalAlignment="Center" Background="{ThemeResource DkSurfaceBrush}" BorderBrush="{ThemeResource DkBorderBrush}" BorderThickness="1" CornerRadius="4" />
+                        <Canvas x:Name="TimelineCanvas" IsHitTestVisible="False">
+                            <Rectangle x:Name="KeptRange" Height="8" Fill="{ThemeResource DkAccentSoftBrush}" Stroke="{ThemeResource DkAccentBrush}" StrokeThickness="1" />
+                            <Rectangle x:Name="StartHandle" Width="6" Height="28" Fill="{ThemeResource DkAccentBrush}" RadiusX="2" RadiusY="2" />
+                            <Rectangle x:Name="EndHandle" Width="6" Height="28" Fill="{ThemeResource DkAccentBrush}" RadiusX="2" RadiusY="2" />
+                            <Rectangle x:Name="Playhead" Width="2" Height="36" Fill="{ThemeResource DkTextBrush}" />
+                        </Canvas>
+                    </Grid>
+                    <TextBlock x:Name="TimeText" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource DkMonoStyle}" FontSize="12" />
+                </Grid>
+
+                <Grid Grid.Row="3" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Button MinHeight="30" Click="OnSetStart" Content="Set start here" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="Start the trimmed copy at the playhead (I)" />
+                    <Button Grid.Column="1" MinHeight="30" Click="OnSetEnd" Content="Set end here" Style="{StaticResource DkButtonStyle}" ToolTipService.ToolTip="End the trimmed copy at the playhead (O)" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="RangeText" HorizontalAlignment="Right" />
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource DkCaptionStyle}" Text="Copied, not re-encoded: no quality loss. Starts on the keyframe at or before your start (up to 2 s earlier)." TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="4" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <Button MinHeight="32" Click="OnOpenExternal" Style="{StaticResource DkGhostButtonStyle}" Content="Open in player" />
+                    <Button Grid.Column="1" MinHeight="32" Click="OnShowInFolder" Style="{StaticResource DkGhostButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><controls:DkIcon Kind="folder" Size="14" /><TextBlock Text="Show in folder" /></StackPanel>
+                    </Button>
+                    <Button x:Name="SaveButton" Grid.Column="3" MinHeight="32" Click="OnSaveTrim" Style="{StaticResource DkPrimaryButtonStyle}" Content="Save trimmed copy" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

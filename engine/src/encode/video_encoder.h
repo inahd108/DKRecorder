@@ -24,6 +24,8 @@ struct EncoderConfig {
     uint32_t fps = 60;
     Codec codec = Codec::H264;
     Quality quality = Quality::High;
+    // Streaming: constant bitrate in kb/s, which live services expect. 0 = the quality preset (recordings).
+    uint32_t cbrKbps = 0;
 };
 
 struct EncodedPacket {

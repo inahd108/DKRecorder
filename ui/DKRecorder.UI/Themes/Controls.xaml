@@ -515,4 +515,80 @@
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="28" />
     </Style>
+
+    <!-- Text input in the app's own look (not the stock Windows box): flat surface, hairline border,
+         accent border while focused. -->
+    <Style x:Key="DkTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{ThemeResource DkTextBrush}" />
+        <Setter Property="SelectionHighlightColor" Value="{ThemeResource DkAccentBrush}" />
+        <Setter Property="Background" Value="{ThemeResource DkSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource DkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="FontFamily" Value="{ThemeResource DkUiFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Frame.BorderBrush" Value="{ThemeResource DkBorderStrongBrush}" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters><Setter Target="Frame.BorderBrush" Value="{ThemeResource DkAccentBrush}" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters><Setter Target="Frame.Opacity" Value="0.5" /></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ThemeResource DkRadiusM}" />
+                        <ScrollViewer x:Name="ContentElement" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Auto" IsTabStop="False" VerticalScrollBarVisibility="Hidden" ZoomMode="Disabled" />
+                        <TextBlock x:Name="PlaceholderTextContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}" IsHitTestVisible="False" Text="{TemplateBinding PlaceholderText}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DkPasswordBoxStyle" TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{ThemeResource DkTextBrush}" />
+        <Setter Property="SelectionHighlightColor" Value="{ThemeResource DkAccentBrush}" />
+        <Setter Property="Background" Value="{ThemeResource DkSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource DkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="FontFamily" Value="{ThemeResource DkUiFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters><Setter Target="Frame.BorderBrush" Value="{ThemeResource DkBorderStrongBrush}" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters><Setter Target="Frame.BorderBrush" Value="{ThemeResource DkAccentBrush}" /></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters><Setter Target="Frame.Opacity" Value="0.5" /></VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{ThemeResource DkRadiusM}" />
+                        <ScrollViewer x:Name="ContentElement" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Auto" IsTabStop="False" VerticalScrollBarVisibility="Hidden" ZoomMode="Disabled" />
+                        <TextBlock x:Name="PlaceholderTextContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Foreground="{ThemeResource DkTextMutedBrush}" IsHitTestVisible="False" Text="{TemplateBinding PlaceholderText}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

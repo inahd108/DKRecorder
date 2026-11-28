@@ -306,6 +306,17 @@ void WgcCapture::stop() {
 
 bool WgcCapture::closed() const noexcept { return !impl_ || impl_->closed.load(); }
 
+void WgcCapture::setCursor(bool show) {
+    if (!impl_ || !impl_->session) {
+        return;
+    }
+    try {
+        impl_->session.IsCursorCaptureEnabled(show);
+    } catch (const winrt::hresult_error&) {
+        // The session is closing (window gone): the next one takes the setting.
+    }
+}
+
 uint64_t WgcCapture::frameCount() const noexcept { return impl_ ? impl_->frames.load() : 0; }
 
 WgcCapture::Lease WgcCapture::lease() {

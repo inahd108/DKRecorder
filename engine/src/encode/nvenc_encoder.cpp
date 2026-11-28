@@ -108,6 +108,14 @@ public:
         cfg.rcParams.maxBitRate = static_cast<uint32_t>(plan.maxKbps1080p60 * 1000.0 * (scale < 0.25 ? 0.25 : scale));
         cfg.rcParams.vbvBufferSize = cfg.rcParams.maxBitRate;
         cfg.rcParams.enableAQ = 1;
+        if (config.cbrKbps) {
+            // Live streaming: a steady bitrate with a one-second buffer, what ingest servers expect.
+            cfg.rcParams.rateControlMode = NV_ENC_PARAMS_RC_CBR;
+            cfg.rcParams.targetQuality = 0;
+            cfg.rcParams.averageBitRate = config.cbrKbps * 1000;
+            cfg.rcParams.maxBitRate = config.cbrKbps * 1000;
+            cfg.rcParams.vbvBufferSize = config.cbrKbps * 1000;
+        }
 
         if (config.codec == Codec::HEVC) {
             auto& hevc = cfg.encodeCodecConfig.hevcConfig;
@@ -148,8 +156,13 @@ public:
             return false;
         }
         bitstream_ = bitstream.bitstreamBuffer;
-        spdlog::info("{} opened: {}x{} @ {} fps, CQ {}, max {} kb/s", name(), config.width, config.height,
-                     config.fps, plan.cq, cfg.rcParams.maxBitRate / 1000);
+        if (config.cbrKbps) {
+            spdlog::info("{} opened: {}x{} @ {} fps, CBR {} kb/s", name(), config.width, config.height, config.fps,
+                         config.cbrKbps);
+        } else {
+            spdlog::info("{} opened: {}x{} @ {} fps, CQ {}, max {} kb/s", name(), config.width, config.height,
+                         config.fps, plan.cq, cfg.rcParams.maxBitRate / 1000);
+        }
         return true;
     }
 

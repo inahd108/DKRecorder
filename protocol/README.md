@@ -137,13 +137,86 @@ Params: `{multitrack?: bool}` and/or `{source: "desktop"|"app"|"mic", enabled?, 
 Returns the new `audio.state`. Settings live in the engine until it exits; the UI saves them and sends
 them again on every connect.
 
+### `stream.start`
+Params: `{server, key, bitrate?: 500..50000, adapter?}`. Goes live over RTMP or RTMPS: `server` is the
+ingest address (`rtmp://` or `rtmps://`, for example `rtmps://live.twitch.tv:443/app`), and `key` is the
+stream key, which is never logged or echoed. `bitrate` is the video bitrate in kb/s (default 6000).
+
+The stream has its own encoder session: constant-bitrate H.264 with a keyframe every 2 s (what Twitch
+and YouTube expect), with AAC audio (the mix only). It's fed the same frames and audio as recordings and
+the replay buffer, so all three can run at once. Returns `{state: "connecting", server, bitrate}`
+straight away; `stream.state` events follow.
+
+If the upload falls more than 3 s behind, video is dropped up to the next keyframe and audio keeps
+going. A lost connection is retried every 2 s for as long as the stream is on. A stream that never
+connects gives up after 4 attempts (`failed`).
+
+### `stream.stop`
+Ends the stream: queued packets are sent, the FLV stream is closed properly, and the encoder stops.
+Returns `{state: "ended"}`.
+
+### `scene.set`
+Params: `{items: [layer, ...]}`, bottom to top (up to 64). It sets the studio scene drawn into
+recordings, the replay buffer, the stream and the preview. Each layer is:
+
+| field | meaning |
+|---|---|
+| `id` | the client's id, echoed back |
+| `kind` | `capture`, `image`, `text`, `color` or `camera` |
+| `visible` | default true |
+| `fit` | fill the canvas, aspect kept (default for a capture with no box) |
+| `anchor` | `top-left` (default), `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
+| `x`, `y` | offset in canvas pixels (1920×1080), counted inwards from the anchored edges |
+| `w`, `h` | box size. 0 or absent = natural size (capture or image pixels; a colour block fills the canvas). Given one, the other follows the aspect ratio; given both, the content fits inside, aspect kept. Text: `w` is the wrap width. |
+| `opacity` | 0..1 |
+| `path` | image file (PNG, JPEG, BMP, GIF, WebP, TIFF...) |
+| `text`, `font`, `size`, `bold`, `color` | text layer (`size` in canvas pixels; `color` `#RRGGBB` or `#AARRGGBB`) |
+| `fill` | colour block colour |
+| `device`, `mirror` | camera layer: an id from `camera.devices` (`""` = the first camera), and flip left-right |
+
+A camera is on (its light lit) only while a visible layer shows it. Hiding or removing the layer turns it
+off. The engine opens the largest mode up to 1920×1080 that runs at 30 fps or more, and decodes MJPEG on
+the GPU. If the camera can't open, its layer reports why: blocked in Windows privacy settings, in use by
+another app, or not connected.
+
+A scene with just the capture, filling the canvas, costs nothing extra: frames go straight to the scaler
+and encoder (pass-through). Any other scene is drawn on the GPU into a canvas first. Images are decoded
+and text is rendered once, when the scene is set, and moving a layer reuses them. A frame is only redrawn
+when the capture has a new frame or the scene changes.
+
+Returns `{applied, passThrough, layers: [{id, width, height, error?}]}`: each layer's natural size, and
+why it couldn't be loaded (a missing file, for example). That layer is skipped and the others still draw.
+`applied` is false while no pipeline runs. The engine keeps the scene, loads it when the pipeline
+starts, and sends `scene.loaded`. The scene lives until the engine exits; the UI sends it again on
+every connect.
+
+### `camera.devices`
+Returns `{cameras: [{id, name}]}`, the video capture devices. Listing doesn't turn any camera on.
+
+### `capture.cursor`
+Params: `{show}`. Shows or hides the mouse pointer in the capture. It applies to the running capture at
+once, and is kept across capture changes until the engine exits.
+
+### `clip.trim`
+Params: `{path, start, end}` in seconds. Saves `<name> (trimmed).mp4` next to the recording
+(`(trimmed 2)` and so on if that's taken). The range is copied, not re-encoded, so there's no quality
+loss. It starts on the video keyframe at or before `start` (at most 2 s early), and audio is cut at the
+same instant. Every track is kept. The original is never changed: the copy is written to a `.part` file
+and renamed at the end.
+
+Returns `{path}` straight away. Then `clip.trimmed {source, path, start, end, seconds}` follows, with
+the range actually copied, or `clip.failed {source, error}`.
+
 ## Events
 
 ### `engine.stats` (1 Hz while a client is connected)
 `{cpu, workingSetMB, privateMB, previewFps, uptimeSec, video}`. `cpu` is the engine's share of the whole
 machine, 0–100. `video` is `null` while the pipeline is idle (it only runs with a preview or a
 recording); otherwise it's
-`{mode, target, state, captureFps, renderMs, deviceLost, output: {width, height, fps}, gpu, previewFps, recording: {active, seconds?, frames?, dropped?, megabytes?, encoder?, path?}, replay: {active, length?, buffered?, megabytes?}}`.
+`{mode, target, state, captureFps, renderMs, deviceLost, output: {width, height, fps}, gpu, previewFps, scene: {layers, composited}, recording: {active, seconds?, frames?, dropped?, megabytes?, encoder?, path?}, replay: {active, length?, buffered?, megabytes?}, stream: {active, state?, error?, seconds?, kbps?, targetKbps?, frames?, dropped?, reconnects?, encoder?}}`.
+`stream.kbps` is what actually went over the connection in the last 2 s, counted after muxing. CBR
+encoders pad easy frames, and the FLV muxer drops that padding, so it can be well under `targetKbps`
+on a still screen.
 
 ### `record.saved`
 `{path, seconds, frames, dropped}`, sent when the final MP4 is ready.
@@ -168,5 +241,24 @@ so keep reading even when the meters aren't shown.
 ### `audio.changed`
 The full `audio.state`, sent when a source starts, fails, recovers or switches device.
 
-## Reserved (not implemented yet; returns -32601)
-`stream.start`, `stream.stop`.
+### `stream.state`
+`{state, error}` whenever the stream's state changes. The states are:
+
+- `connecting`: the first connection attempt.
+- `live`.
+- `reconnecting`: the connection dropped, and the engine retries every 2 s.
+- `failed`: the first connection never worked.
+- `ended`.
+
+`error` says what went wrong in readable words ("Couldn't connect to rtmp://... (timed out).") and
+stays set across retries. It never contains the stream key.
+
+### `scene.loaded`
+`{layers: [{id, width, height, error?}]}`, sent when a pipeline start loads the scene (the same list as
+`scene.set` returns).
+
+### `camera.error`
+`{device, error}`, sent when a webcam that was running stops: unplugged, or taken over by another app.
+
+### `clip.trimmed` / `clip.failed`
+Sent when a `clip.trim` finishes; see that method.

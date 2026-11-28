@@ -10,7 +10,7 @@
     {
       "name": "ffmpeg",
       "default-features": false,
-      "features": ["avformat", "swresample"]
+      "features": ["avformat", "swresample", "network"]
     }
   ]
 }

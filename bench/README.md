@@ -70,6 +70,34 @@ minimized window stops drawing, so there are no flashes to find. `stressgame` al
 engine logs the QPC time of pts 0 ("Recording clock"). Together they show which side any offset comes
 from (see docs/phase2-findings.md).
 
+## Streaming and scenes
+
+`stream-test.ps1` runs FFmpeg as a local RTMP server (`-listen 1`) and streams to it, then reports what
+arrived. Nothing appears on screen: FFmpeg and the engine run without windows, and the quiet test window
+opens behind yours. Received files go to `%TEMP%\dk-stream-test`.
+
+```powershell
+.\bench\stream-test.ps1                 # 20 s stream: states, upload rate, ffprobe of the received FLV
+.\bench\stream-test.ps1 -Reconnect      # the server dies mid-stream and comes back 3 s later
+.\bench\stream-test.ps1 -NoServer       # nothing listening: "connecting" with the error, then "failed"
+.\bench\stream-test.ps1 -Scene          # streams a studio scene (capture, bar, text, logo), saves a PNG frame
+```
+
+It also prints the render-tick time from `engine.stats`, so scene compositing can be compared with the
+plain capture. For the GPU side, `.\bench\engine-load.ps1 -Game -Scene` runs the engine-load check with
+the same overlay scene.
+
+## Trimming
+
+`trim-test.ps1` has FFmpeg make a 20 s test MP4 (60 fps, a keyframe every 2 s, two AAC tracks) in
+`%TEMP%\dk-trim-test`. The engine trims it with `clip.trim`, and ffprobe checks the copy: where it
+starts, how long it is, and that every track is kept and in step.
+
+```powershell
+.\bench\trim-test.ps1                   # 7.3-15.0 s: expect a copy from the 6 s keyframe, 9 s long
+.\bench\trim-test.ps1 -Start 0 -End 4
+```
+
 ## Reading the report
 
 - **Avg fps / 1% low**: the headline numbers. Targets: at most 3% avg loss and at most 5% 1%-low loss

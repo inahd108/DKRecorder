@@ -20,11 +20,14 @@ add_library(dkcore STATIC
     src/capture/sources.cpp
     src/capture/game_detector.cpp
     src/capture/wgc_capture.cpp
+    src/capture/camera_capture.cpp
     src/audio/wasapi_capture.cpp
     src/audio/audio_engine.cpp
     src/video/video_processor.cpp
     src/video/preview_presenter.cpp
     src/video/video_pipeline.cpp
+    src/video/scene.cpp
+    src/video/compositor.cpp
     src/encode/nvenc_encoder.cpp
     src/encode/mf_encoder.cpp
     src/encode/annexb.cpp
@@ -33,6 +36,8 @@ add_library(dkcore STATIC
     src/output/encode_session.cpp
     src/output/file_recording.cpp
     src/output/replay_buffer.cpp
+    src/output/stream_output.cpp
+    src/output/trim.cpp
     src/platform/sound.cpp
     src/engine_host.cpp
 )
@@ -46,6 +51,7 @@ target_link_libraries(dkcore
         spdlog::spdlog
         ${FFMPEG_LIBRARIES}
         d3d11 d3d12 dxgi dcomp dwmapi windowsapp mfplat mfuuid mmdevapi avrt winmm
+        d2d1 dwrite windowscodecs d3dcompiler mf mfreadwrite
 )
 
 # dkengine.exe: the headless engine process (tray icon, IPC server).

@@ -17,6 +17,9 @@ public sealed class UiSettings
 
     public string CaptureMode { get; set; } = "Screen";
 
+    /// <summary>Include the mouse pointer in the capture.</summary>
+    public bool ShowCursor { get; set; } = true;
+
     /// <summary>Recording codec: "h264" (plays everywhere) or "hevc" (smaller files).</summary>
     public string Codec { get; set; } = "h264";
 
@@ -29,11 +32,29 @@ public sealed class UiSettings
     /// <summary>Save each audio source as its own track as well as the mix.</summary>
     public bool AudioMultitrack { get; set; } = true;
 
-    /// <summary>Keep the replay buffer running (it's restored on every engine connect).</summary>
-    public bool ReplayEnabled { get; set; }
+    /// <summary>Turn the replay buffer on whenever DKRecorder opens (and the engine connects).</summary>
+    public bool ReplayOnStartup { get; set; } = true;
 
     /// <summary>How much the replay buffer keeps: 30, 60, 120 or 300 seconds.</summary>
     public int ReplaySeconds { get; set; } = 120;
+
+    /// <summary>Live streaming service: "twitch", "youtube" or "custom".</summary>
+    public string StreamService { get; set; } = "twitch";
+
+    /// <summary>Ingest address for the custom service (rtmp:// or rtmps://).</summary>
+    public string StreamCustomServer { get; set; } = "";
+
+    /// <summary>The stream key, encrypted for this Windows user (DPAPI, see SecretStore). Never plain text.</summary>
+    public string StreamKeyProtected { get; set; } = "";
+
+    /// <summary>Stream video bitrate in kb/s.</summary>
+    public int StreamBitrate { get; set; } = 6000;
+
+    /// <summary>Studio scenes (each with its layers). Empty = one capture-only scene is made on start.</summary>
+    public List<SceneSettings> Scenes { get; set; } = [];
+
+    /// <summary>Index into Scenes of the scene on program.</summary>
+    public int ActiveScene { get; set; }
 
     public static UiSettings Current { get; private set; } = new();
 

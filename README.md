@@ -57,8 +57,23 @@ Phase 3 (clipper), in progress:
   apps. The engine's share of the Intel GPU's 3D engine fell from 35% to 7% (`bench/engine-load.ps1`)
 - [ ] Auto-start on game focus, controller combo, clip library with trim, per-game profiles, first-run wizard
 
+Phase 4 (studio and streaming), in progress:
+
+- [x] Go live on Twitch, YouTube or any RTMP(S) server: its own constant-bitrate H.264 encoder next to
+  recording and the replay buffer. It reconnects by itself, drops video (never audio) when the upload falls
+  behind, and keeps the stream key encrypted for your Windows account (`bench/stream-test.ps1`)
+- [x] Scenes with layers: capture, webcam, images, text and colour blocks, each with a position, size and
+  opacity, drawn on the GPU. A capture-only scene skips the compositor entirely (pass-through)
+- [x] Studio layout: scenes list, sources list (add, show/hide, reorder, delete), an inspector, and
+  layers you drag and resize right on the preview (snapping to edges and centre lines). Console and Focus
+  switch scenes, add layers and turn the webcam on or off
+- [x] Clip view: play any recording, drag the ends of the timeline (or press I/O), and save a trimmed copy.
+  It's copied, not re-encoded, and the original is never touched (`bench/trim-test.ps1`)
+- [ ] Crop, filters (chroma key, LUT), transitions, undo, SRT, multistream
+
 Findings: [docs/phase0-findings.md](docs/phase0-findings.md), [docs/phase1-findings.md](docs/phase1-findings.md),
-[docs/phase2-findings.md](docs/phase2-findings.md), [docs/phase3-findings.md](docs/phase3-findings.md).
+[docs/phase2-findings.md](docs/phase2-findings.md), [docs/phase3-findings.md](docs/phase3-findings.md),
+[docs/phase4-findings.md](docs/phase4-findings.md).
 
 ## Hardware support
 

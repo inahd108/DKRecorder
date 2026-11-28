@@ -42,6 +42,15 @@ public sealed partial class DkIcon : UserControl
         ["layout"] = "M4,4 H20 V20 H4 Z M4,9 H20 M9,9 V20",
         ["stop"] = "M7,7 H17 V17 H7 Z",
         ["dot"] = "M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z",
+        ["image"] = "M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M3,16 L8,11 L13,16 M12,15 L15,12 L21,18 M15.5,8 L15.6,8",
+        ["block"] = "M6,5 H18 A1,1 0 0 1 19,6 V18 A1,1 0 0 1 18,19 H6 A1,1 0 0 1 5,18 V6 A1,1 0 0 1 6,5 Z M5,14 L14,5 M10,19 L19,10",
+        ["eye-off"] = "M2,12 C2,12 5.5,5 12,5 C18.5,5 22,12 22,12 C22,12 18.5,19 12,19 C5.5,19 2,12 2,12 Z M4,4 L20,20",
+        ["trash"] = "M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7 M10,11 V16 M14,11 V16",
+        ["arrow-up"] = "M12,19 V5 M6,11 L12,5 L18,11",
+        ["arrow-down"] = "M12,5 V19 M6,13 L12,19 L18,13",
+        ["warning"] = "M12,3 L22,20 H2 Z M12,10 V14 M12,17 L12.01,17",
+        ["play"] = "M8,5 L19,12 L8,19 Z",
+        ["pause"] = "M8,5 V19 M16,5 V19",
     };
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(

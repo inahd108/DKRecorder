@@ -70,6 +70,8 @@ public:
     bool startMonitor(ID3D11Device* device, HMONITOR monitor, const Options& options, std::string& error);
     bool startWindow(ID3D11Device* device, HWND window, const Options& options, std::string& error);
     void stop();
+    // Shows or hides the mouse pointer in the running capture (no restart).
+    void setCursor(bool show);
 
     // The newest frame (BGRA), or an empty lease before the first one.
     Lease lease();

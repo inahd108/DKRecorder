@@ -1,6 +1,8 @@
 #include "engine_host.h"
 
+#include "capture/camera_capture.h"
 #include "capture/sources.h"
+#include "output/trim.h"
 #include "common/clock.h"
 #include "common/paths.h"
 #include "common/strings.h"
@@ -104,6 +106,15 @@ void EngineHost::stop() {
         statsThread_.join();
     }
     {
+        std::lock_guard lock(jobsMutex_);
+        for (auto& job : jobs_) {
+            if (job.joinable()) {
+                job.join(); // a trim in progress finishes (it never runs long: it copies, not encodes)
+            }
+        }
+        jobs_.clear();
+    }
+    {
         // Pipeline first, while the server can still deliver its final events (e.g. record.saved).
         // This stops capture, finishes any recording and waits for remux jobs.
         std::lock_guard lock(pipelineMutex_);
@@ -141,7 +152,7 @@ void EngineHost::onConnection(bool connected, DWORD clientPid) {
         idlePipelineIfUnused();
         if (audio_) {
             audio_->setMetersEnabled(false);
-            if (!pipeline_->recording() && !pipeline_->replayActive()) {
+            if (!pipeline_->recording() && !pipeline_->replayActive() && !pipeline_->streaming()) {
                 audio_->stop();
             }
         }
@@ -230,6 +241,30 @@ nlohmann::json EngineHost::dispatch(const ipc::Request& request) {
         std::lock_guard lock(pipelineMutex_);
         return replayStateLocked();
     }
+    if (m == "stream.start") {
+        return handleStreamStart(request.params);
+    }
+    if (m == "stream.stop") {
+        return handleStreamStop();
+    }
+    if (m == "scene.set") {
+        return handleSceneSet(request.params);
+    }
+    if (m == "clip.trim") {
+        return handleClipTrim(request.params);
+    }
+    if (m == "capture.cursor") {
+        const bool show = request.params.value("show", true);
+        pipeline_->setCursor(show);
+        return {{"show", show}};
+    }
+    if (m == "camera.devices") {
+        nlohmann::json cameras = nlohmann::json::array();
+        for (const auto& camera : capture::listCameras()) {
+            cameras.push_back({{"id", camera.id}, {"name", camera.name}});
+        }
+        return {{"cameras", std::move(cameras)}};
+    }
     if (m == "engine.shutdown") {
         if (callbacks_.requestShutdown) {
             callbacks_.requestShutdown();
@@ -291,8 +326,8 @@ void EngineHost::ensurePipeline(const gpu::AdapterInfo& adapter) {
     if (pipeline_->running() && pipeline_->settings().adapter == adapter.luid) {
         return;
     }
-    if (pipeline_->recording()) {
-        throw ipc::RpcError(ipc::errc::Unavailable, "Stop recording before switching the capture GPU.");
+    if (pipeline_->recording() || pipeline_->streaming()) {
+        throw ipc::RpcError(ipc::errc::Unavailable, "Stop recording and streaming before switching the capture GPU.");
     }
     video::VideoPipeline::Settings settings;
     settings.adapter = adapter.luid;
@@ -316,9 +351,106 @@ void EngineHost::ensurePipeline(const gpu::AdapterInfo& adapter) {
 
 void EngineHost::idlePipelineIfUnused() {
     if (pipeline_ && pipeline_->running() && !pipeline_->recording() && !pipeline_->replayActive() &&
-        !pipeline_->previewAttached()) {
+        !pipeline_->streaming() && !pipeline_->previewAttached()) {
         pipeline_->stop();
     }
+}
+
+bool EngineHost::audioNeededLocked() {
+    return (server_ && server_->clientProcessId() != 0) ||
+           (pipeline_ && (pipeline_->recording() || pipeline_->replayActive() || pipeline_->streaming()));
+}
+
+nlohmann::json EngineHost::handleStreamStart(const nlohmann::json& params) {
+    const std::string server = params.value("server", std::string());
+    const std::string key = params.value("key", std::string());
+    if (!(server.starts_with("rtmp://") || server.starts_with("rtmps://"))) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "The server address must start with rtmp:// or rtmps://");
+    }
+    if (key.empty()) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "A stream key is needed.");
+    }
+    const int kbps = params.value("bitrate", 6000);
+    if (kbps < 500 || kbps > 50'000) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "\"bitrate\" must be 500 to 50000 kb/s");
+    }
+
+    std::lock_guard lock(pipelineMutex_);
+    ensurePipeline(*resolveAdapter(params));
+    audio_->start();
+    audio_->setAppTarget(pipeline_->capturePid());
+    video::VideoPipeline::StreamOptions options;
+    options.server = server;
+    options.key = key;
+    options.kbps = static_cast<uint32_t>(kbps);
+    options.audio = audio_.get();
+    std::string error;
+    if (!pipeline_->startStream(options, error)) {
+        throw ipc::RpcError(ipc::errc::Unavailable, error);
+    }
+    return {{"state", "connecting"}, {"server", server}, {"bitrate", kbps}};
+}
+
+nlohmann::json EngineHost::handleStreamStop() {
+    std::lock_guard lock(pipelineMutex_);
+    if (!pipeline_->streaming()) {
+        throw ipc::RpcError(ipc::errc::Unavailable, "Not live.");
+    }
+    pipeline_->stopStream();
+    idlePipelineIfUnused();
+    if (!audioNeededLocked()) {
+        audio_->stop();
+    }
+    return {{"state", "ended"}};
+}
+
+nlohmann::json EngineHost::handleSceneSet(const nlohmann::json& params) {
+    video::Scene scene;
+    try {
+        scene = video::parseScene(params);
+    } catch (const std::invalid_argument& e) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, e.what());
+    }
+    std::lock_guard lock(pipelineMutex_);
+    bool applied = false;
+    const auto infos = pipeline_->setScene(scene, applied);
+    // Not applied: no pipeline runs right now; the scene loads when one starts ("scene.loaded" then).
+    return {{"applied", applied}, {"passThrough", scene.isPassThrough()}, {"layers", video::Compositor::toJson(infos)}};
+}
+
+nlohmann::json EngineHost::handleClipTrim(const nlohmann::json& params) {
+    const std::filesystem::path input = toWide(params.value("path", std::string()));
+    const double start = params.value("start", 0.0);
+    const double end = params.value("end", 0.0);
+    std::error_code ec;
+    if (input.empty() || !std::filesystem::is_regular_file(input, ec)) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "That recording doesn't exist any more.");
+    }
+    std::wstring ext = input.extension().wstring();
+    std::transform(ext.begin(), ext.end(), ext.begin(), ::towlower);
+    if (ext != L".mp4" && ext != L".mov" && ext != L".mkv") {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "Only MP4, MOV and MKV recordings can be trimmed.");
+    }
+    if (!(start >= 0.0) || !(end > start)) {
+        throw ipc::RpcError(ipc::errc::InvalidParams, "The end must come after the start.");
+    }
+    const auto output = output::trimmedPath(input);
+    std::lock_guard lock(jobsMutex_);
+    jobs_.emplace_back([this, input, output, start, end] {
+        SetThreadDescription(GetCurrentThread(), L"dk-trim");
+        output::TrimResult result;
+        std::string error;
+        if (output::trimFile(input, output, start, end, result, error)) {
+            emit("clip.trimmed", {{"source", toUtf8(input.wstring())},
+                                  {"path", toUtf8(result.path.wstring())},
+                                  {"start", result.start},
+                                  {"end", result.end},
+                                  {"seconds", result.seconds}});
+        } else {
+            emit("clip.failed", {{"source", toUtf8(input.wstring())}, {"error", error}});
+        }
+    });
+    return {{"path", toUtf8(output.wstring())}};
 }
 
 void EngineHost::applyReplayLocked() {
@@ -385,7 +517,7 @@ nlohmann::json EngineHost::handleReplaySet(const nlohmann::json& params) {
     } else if (pipeline_->replayActive()) {
         pipeline_->stopReplay();
         idlePipelineIfUnused();
-        if (server_->clientProcessId() == 0 && !pipeline_->recording()) {
+        if (!audioNeededLocked()) {
             audio_->stop();
         }
     }
@@ -575,7 +707,7 @@ nlohmann::json EngineHost::handleRecordStop() {
     }
     auto summary = pipeline_->stopRecording();
     idlePipelineIfUnused();
-    if (server_->clientProcessId() == 0 && !pipeline_->replayActive()) {
+    if (!audioNeededLocked()) {
         audio_->stop();
     }
     return summary;

@@ -66,6 +66,19 @@ public sealed partial class MainWindow : Window
         OverlayHost.Children.Add(overlay);
     }
 
+    /// <summary>Plays a recording with trim controls, over the current layout.</summary>
+    public void OpenClip(string path)
+    {
+        CloseSettings();
+        var view = new Views.ClipView(path);
+        view.CloseRequested += (_, _) =>
+        {
+            view.Release();
+            OverlayHost.Children.Remove(view);
+        };
+        OverlayHost.Children.Add(view);
+    }
+
     public void CloseSettings()
     {
         foreach (var child in OverlayHost.Children)

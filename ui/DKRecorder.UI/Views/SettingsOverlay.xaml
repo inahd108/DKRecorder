@@ -127,6 +127,14 @@
                                 </StackPanel>
                                 <ToggleButton x:Name="ReplaySwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Replay buffer" Click="OnReplayClick" Style="{StaticResource DkSwitchStyle}" />
                             </Grid>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Start when DKRecorder opens" />
+                                    <TextBlock Style="{StaticResource DkCaptionStyle}" Text="The replay buffer turns itself on at launch, so the moment you want is always there." TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                </StackPanel>
+                                <ToggleButton x:Name="ReplayStartupSwitch" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Start the replay buffer when DKRecorder opens" Click="OnReplayStartupClick" Style="{StaticResource DkSwitchStyle}" />
+                            </Grid>
                             <Grid ColumnSpacing="16" RowSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
@@ -141,6 +149,38 @@
                                 </Border>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DkCaptionStyle}" Text="Kept in memory as already-encoded video, so saving is instant and costs nothing extra. Recording at the same time shares the same encoder. About 170 MB per minute at High quality; less on calm content." TextWrapping="WrapWholeWords" TextTrimming="None" />
                             </Grid>
+                        </StackPanel>
+
+                        <!-- Streaming -->
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource DkSectionTitleStyle}" Text="Streaming" />
+                            <Grid ColumnSpacing="16" RowSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Service" />
+                                <Border Grid.Column="1" Padding="3" HorizontalAlignment="Left" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusM}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton x:Name="ServiceTwitch" Content="Twitch" GroupName="StreamService" Style="{StaticResource DkSegmentStyle}" Tag="twitch" />
+                                        <RadioButton x:Name="ServiceYouTube" Content="YouTube" GroupName="StreamService" Style="{StaticResource DkSegmentStyle}" Tag="youtube" />
+                                        <RadioButton x:Name="ServiceCustom" Content="Custom" GroupName="StreamService" Style="{StaticResource DkSegmentStyle}" Tag="custom" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Grid.Row="1" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Server" />
+                                <TextBox x:Name="StreamServerBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Stream server" PlaceholderText="rtmp://your-server/app" Style="{StaticResource DkTextBoxStyle}" TextChanged="OnStreamServerChanged" />
+                                <TextBlock Grid.Row="2" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Stream key" />
+                                <PasswordBox x:Name="StreamKeyBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="Stream key" PasswordChanged="OnStreamKeyChanged" PlaceholderText="Paste your stream key" Style="{StaticResource DkPasswordBoxStyle}" />
+                                <TextBlock x:Name="StreamKeyHint" Grid.Row="3" Grid.Column="1" Style="{StaticResource DkCaptionStyle}" TextWrapping="WrapWholeWords" TextTrimming="None" />
+                                <TextBlock Grid.Row="4" VerticalAlignment="Center" Foreground="{ThemeResource DkTextSecondaryBrush}" Text="Bitrate" />
+                                <Border Grid.Row="4" Grid.Column="1" Padding="3" HorizontalAlignment="Left" Background="{ThemeResource DkSurfaceBrush}" CornerRadius="{ThemeResource DkRadiusM}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton x:Name="Bitrate3000" Content="3000" GroupName="StreamBitrate" Style="{StaticResource DkSegmentStyle}" Tag="3000" />
+                                        <RadioButton x:Name="Bitrate4500" Content="4500" GroupName="StreamBitrate" Style="{StaticResource DkSegmentStyle}" Tag="4500" />
+                                        <RadioButton x:Name="Bitrate6000" Content="6000" GroupName="StreamBitrate" Style="{StaticResource DkSegmentStyle}" Tag="6000" />
+                                        <RadioButton x:Name="Bitrate8000" Content="8000 kb/s" GroupName="StreamBitrate" Style="{StaticResource DkSegmentStyle}" Tag="8000" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock Style="{StaticResource DkCaptionStyle}" Text="Streams use their own encoder at a steady bitrate (H.264, 1080p60), separate from your recording quality, and run alongside recording and the replay buffer. Twitch recommends 6000; pick less if your upload is slower. The key is encrypted for your Windows account and never written to logs." TextWrapping="WrapWholeWords" TextTrimming="None" />
                         </StackPanel>
 
                         <!-- Audio -->

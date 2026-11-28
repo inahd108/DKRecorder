@@ -96,6 +96,24 @@ bool VideoPipeline::start(const Settings& settings, std::string& error) {
             spdlog::warn("Initial capture target failed: {}", captureError);
         }
     }
+    {
+        auto compositor = std::make_unique<Compositor>();
+        std::string sceneError;
+        if (compositor->init(gpu_.device.Get(), gpu_.context.Get(), settings.width, settings.height, sceneError)) {
+            compositor->setCameraErrorSink([this](const std::string& device, const std::string& error) {
+                if (sink_) {
+                    sink_("camera.error", {{"device", device}, {"error", error}});
+                }
+            });
+            const auto layers = compositor->setScene(scene_);
+            compositor_ = std::move(compositor);
+            if (sink_) {
+                sink_("scene.loaded", {{"layers", Compositor::toJson(layers)}});
+            }
+        } else {
+            spdlog::warn("Scene compositor unavailable, capture only: {}", sceneError);
+        }
+    }
     thread_ = std::thread([this] { renderLoop(); });
     gameThread_ = std::thread([this] { gameLoop(); });
     spdlog::info("Video pipeline started on '{}' at {}x{} @ {} fps", settings.adapterName, settings.width,
@@ -120,6 +138,7 @@ void VideoPipeline::stop() {
     }
     stopReplay();
     stopSession();
+    stopStream();
     stop_ = true;
     SetEvent(wake_);
     thread_.join();
@@ -130,6 +149,7 @@ void VideoPipeline::stop() {
         std::lock_guard lock(previewMutex_);
         preview_.reset();
     }
+    compositor_.reset();
     {
         std::lock_guard lock(captureMutex_);
         capture_.reset();
@@ -164,6 +184,7 @@ bool VideoPipeline::applyCaptureLocked(std::string& error) {
     capture_ = std::make_unique<capture::WgcCapture>();
     capture::WgcCapture::Options options;
     options.maxFps = settings_.fps;
+    options.cursor = cursor_;
     targetPid_ = 0;
 
     switch (request_.mode) {
@@ -354,7 +375,7 @@ void VideoPipeline::stopSession() {
         return;
     }
     if (audio) {
-        audio->detachRecorder(clock::nowTicks()); // waits ~70 ms for the mixer to reach this moment
+        audio->detachRecorder(session.get(), clock::nowTicks()); // waits ~70 ms for the mixer to get here
     }
     session->stop(); // sinks receive the last packets
     session.reset();
@@ -505,6 +526,115 @@ bool VideoPipeline::replayActive() {
     return replay_ != nullptr;
 }
 
+bool VideoPipeline::startStream(const StreamOptions& options, std::string& error) {
+    if (!running()) {
+        error = "The video pipeline isn't running.";
+        return false;
+    }
+    {
+        std::lock_guard lock(sessionMutex_);
+        if (streamSession_ || streamStarting_) {
+            error = "Already live.";
+            return false;
+        }
+        streamStarting_ = true;
+    }
+    struct ClearStarting {
+        bool& flag;
+        std::mutex& m;
+        ~ClearStarting() {
+            std::lock_guard lock(m);
+            flag = false;
+        }
+    } clearStarting{streamStarting_, sessionMutex_};
+
+    auto session = std::make_unique<output::EncodeSession>();
+    output::EncodeSession::Params params;
+    params.encoder.width = settings_.width;
+    params.encoder.height = settings_.height;
+    params.encoder.fps = settings_.fps;
+    params.encoder.codec = encode::Codec::H264; // what every ingest server accepts
+    params.encoder.cbrKbps = options.kbps;
+    params.vendorId = settings_.vendorId;
+    if (options.audio) {
+        params.audioTracks = options.audio->prepareRecording(/*mixOnly=*/true);
+    }
+    if (!session->start(gpu_.device.Get(), params, error)) {
+        return false;
+    }
+    output::EncodeSession* raw = session.get();
+    const output::AudioStreamInfo audio = raw->audioStreams().empty() ? output::AudioStreamInfo{} : raw->audioStreams()[0];
+    auto stream = std::make_shared<output::StreamOutput>(
+        options.server, options.key, raw->config(), audio, [raw] { return raw->videoHeaders(); },
+        [raw] { raw->requestKeyframeAt(raw->lastVideoPts() + 1); },
+        [this](const std::string& state, const std::string& why) {
+            if (sink_) {
+                sink_("stream.state", {{"state", state}, {"error", why}});
+            }
+        });
+    raw->addSink(stream);
+    int64_t startTicks = 0;
+    {
+        std::lock_guard lock(sessionMutex_);
+        streamStartTicks_ = startTicks = clock::nowTicks();
+        lastStreamIndex_ = -1;
+        streamSession_ = std::move(session);
+        streamAudio_ = options.audio;
+        stream_ = stream;
+    }
+    if (options.audio) {
+        options.audio->attachRecorder(raw, startTicks);
+    }
+    stream->start(); // connects on its own thread
+    logMemory("stream encoder opened");
+    return true;
+}
+
+void VideoPipeline::stopStream() {
+    std::unique_ptr<output::EncodeSession> session;
+    std::shared_ptr<output::StreamOutput> stream;
+    audio::AudioEngine* audio = nullptr;
+    {
+        std::lock_guard lock(sessionMutex_);
+        session = std::move(streamSession_);
+        stream = std::move(stream_);
+        audio = streamAudio_;
+        streamAudio_ = nullptr;
+    }
+    if (!session) {
+        return;
+    }
+    if (audio) {
+        audio->detachRecorder(session.get(), clock::nowTicks());
+    }
+    session->stop(); // the last packets go into the stream's queue
+    stream->stop();  // sends them and closes the connection
+    session.reset();
+    platform::releaseIdleMemory(gpu_.device.Get());
+}
+
+bool VideoPipeline::streaming() {
+    std::lock_guard lock(sessionMutex_);
+    return streamSession_ != nullptr;
+}
+
+void VideoPipeline::setCursor(bool show) {
+    std::lock_guard lock(captureMutex_);
+    cursor_ = show;
+    if (capture_) {
+        capture_->setCursor(show);
+    }
+}
+
+std::vector<Compositor::LayerInfo> VideoPipeline::setScene(const Scene& scene, bool& applied) {
+    scene_ = scene;
+    applied = compositor_ != nullptr;
+    if (!compositor_) {
+        return {};
+    }
+    return compositor_->setScene(scene);
+}
+
 bool VideoPipeline::saveReplay(int seconds, const std::filesystem::path& path, double& clipSeconds,
                                std::string& error) {
     output::ReplayBuffer::Snapshot clip;
@@ -630,6 +760,8 @@ nlohmann::json VideoPipeline::stats() {
     j["deviceLost"] = deviceLost_.load();
     j["output"] = {{"width", settings_.width}, {"height", settings_.height}, {"fps", settings_.fps}};
     j["gpu"] = settings_.adapterName;
+    j["scene"] = {{"layers", compositor_ ? compositor_->layerCount() : 1},
+                  {"composited", compositor_ != nullptr && !compositor_->passThrough()}};
     {
         std::lock_guard lock(previewMutex_);
         j["previewFps"] = preview_ ? preview_->fps() : 0.0;
@@ -655,6 +787,21 @@ nlohmann::json VideoPipeline::stats() {
                            {"megabytes", replay_->bytes() / 1048576.0}};
         } else {
             j["replay"] = {{"active", false}};
+        }
+        if (stream_ && streamSession_) {
+            const auto s = stream_->stats();
+            j["stream"] = {{"active", true},
+                           {"state", s.state},
+                           {"error", s.error},
+                           {"seconds", s.seconds},
+                           {"kbps", s.kbps},
+                           {"targetKbps", streamSession_->config().cbrKbps},
+                           {"frames", s.frames},
+                           {"dropped", s.dropped + streamSession_->dropped()},
+                           {"reconnects", s.reconnects},
+                           {"encoder", streamSession_->encoderName()}};
+        } else {
+            j["stream"] = {{"active", false}};
         }
     }
     return j;
@@ -705,39 +852,70 @@ void VideoPipeline::renderLoop() {
             }
         }
         ID3D11Texture2D* src = frame.texture();
-        bool readFrame = false; // GPU reads of the capture surface queued this tick
-        const RECT encodeDst = src ? fitRect(rectWidth(srcRect), rectHeight(srcRect), settings_.width, settings_.height)
-                                   : outputRect;
+        bool readFrame = false;   // GPU reads of the capture surface queued this tick
+        bool srcIsCapture = true; // false once src is the scene canvas
+        RECT encodeDst = src ? fitRect(rectWidth(srcRect), rectHeight(srcRect), settings_.width, settings_.height)
+                             : outputRect;
 
+        // A studio scene (more than the capture) is drawn into the canvas first, and the canvas becomes the
+        // source for the encoders and the preview. Capture-only scenes skip this: pass-through.
+        if (compositor_ && !compositor_->passThrough()) {
+            bool wanted = false;
+            {
+                std::lock_guard lock(sessionMutex_);
+                wanted = session_ || streamSession_;
+            }
+            if (!wanted) {
+                std::lock_guard lock(previewMutex_);
+                wanted = preview_ && !gameInFront_.load();
+            }
+            if (wanted) {
+                bool readCapture = false;
+                if (ID3D11Texture2D* canvas = compositor_->render(src, srcRect, frame.frameId(), readCapture)) {
+                    readFrame = readCapture;
+                    srcIsCapture = false;
+                    src = canvas;
+                    srcRect = outputRect;
+                    encodeDst = outputRect;
+                }
+            }
+        }
+
+        // Feeds one encode session this tick's frame. Frame index from the wall clock: if this tick ran late,
+        // the skipped slots become a longer frame duration (counted as lagged) instead of the video
+        // drifting ahead of real time.
+        auto feed = [&](output::EncodeSession& session, int64_t startTicks, int64_t& lastIndex) {
+            const double elapsed = clock::ticksToSeconds(t0 - startTicks);
+            int64_t index = static_cast<int64_t>(elapsed * settings_.fps + 0.5);
+            if (index <= lastIndex) {
+                index = lastIndex + 1;
+            }
+            if (lastIndex >= 0 && index > lastIndex + 1) {
+                session.markLagged(static_cast<uint64_t>(index - lastIndex - 1));
+            }
+            lastIndex = index;
+            int slot = -1;
+            if (ID3D11Texture2D* nv12 = session.acquire(slot)) {
+                readFrame = readFrame || srcIsCapture;
+                encodeVp.blit(src, srcRect, nv12, encodeDst);
+                session.submit(slot, index);
+            } else {
+                session.markDropped();
+            }
+        };
         {
             std::lock_guard lock(sessionMutex_);
             if (session_) {
-                // Frame index from the wall clock: if this tick ran late, the skipped slots become a longer
-                // frame duration (counted as lagged) instead of the video drifting ahead of real time.
-                const double elapsed = clock::ticksToSeconds(t0 - sessionStartTicks_);
-                int64_t index = static_cast<int64_t>(elapsed * settings_.fps + 0.5);
-                if (index <= lastSessionIndex_) {
-                    index = lastSessionIndex_ + 1;
-                }
-                if (lastSessionIndex_ >= 0 && index > lastSessionIndex_ + 1) {
-                    session_->markLagged(static_cast<uint64_t>(index - lastSessionIndex_ - 1));
-                }
-                lastSessionIndex_ = index;
-
-                int slot = -1;
-                if (ID3D11Texture2D* nv12 = session_->acquire(slot)) {
-                    readFrame = true;
-                    encodeVp.blit(src, srcRect, nv12, encodeDst);
-                    session_->submit(slot, index);
-                } else {
-                    session_->markDropped();
-                }
+                feed(*session_, sessionStartTicks_, lastSessionIndex_);
+            }
+            if (streamSession_) {
+                feed(*streamSession_, streamStartTicks_, lastStreamIndex_);
             }
         }
         {
             std::lock_guard lock(previewMutex_);
             if (preview_ && !gameInFront_.load()) {
-                readFrame = true;
+                readFrame = readFrame || srcIsCapture;
                 if (!preview_->present(previewVp, src, srcRect) && !deviceLost_.exchange(true)) {
                     spdlog::error("GPU device lost (reason 0x{:08X})",
                                   static_cast<unsigned>(gpu_.device->GetDeviceRemovedReason()));

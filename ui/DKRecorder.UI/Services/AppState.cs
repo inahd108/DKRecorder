@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Dispatching;
@@ -80,6 +81,7 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
 
     public EngineClient Engine { get; } = engine;
     public AudioMixer Audio { get; } = new(engine);
+    public SceneEditor Scene { get; } = new(engine);
     public ObservableCollection<GpuAdapter> Adapters { get; } = [];
     public ObservableCollection<RecordingItem> Recordings { get; } = [];
 
@@ -175,6 +177,7 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
     {
         _previewAdapterLuid = UiSettings.Current.PreviewAdapter;
         _captureMode = UiSettings.Current.CaptureMode;
+        Scene.Load();
     }
 
     /// <summary>Call once from the UI thread after the main window exists.</summary>
@@ -272,6 +275,7 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
         {
             PreviewFps = 0;
             ReplayActive = false;
+            StreamState = "idle";
             Audio.OnDisconnected();
             _ = ConnectLoopAsync();
             return;
@@ -286,6 +290,8 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
             await RefreshAdaptersAsync();
             await RestoreCaptureModeAsync();
             await Audio.RestoreAsync();
+            await Engine.InvokeAsync("capture.cursor", new JsonObject { ["show"] = UiSettings.Current.ShowCursor });
+            await Scene.RestoreAsync();
             await RestoreReplayAsync();
         }
         catch (Exception ex)
@@ -403,6 +409,26 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
                 var length = data.TryGetProperty("seconds", out var cs) ? Clock(cs.GetDouble()) : "";
                 App.Window?.Notify($"Saved {clip} ({length})");
                 break;
+            case "scene.loaded":
+                Scene.ApplyLoadResult(data);
+                break;
+            case "camera.error" when data.ValueKind == JsonValueKind.Object:
+                Scene.OnCameraError(data);
+                break;
+            case "clip.trimmed" when data.ValueKind == JsonValueKind.Object:
+            {
+                var trimmed = data.TryGetProperty("path", out var tp) ? System.IO.Path.GetFileName(tp.GetString()) : "the clip";
+                var seconds = data.TryGetProperty("seconds", out var ts) ? ts.GetDouble() : 0;
+                App.Window?.Notify($"Saved {trimmed} ({seconds:0.#} s)");
+                RefreshLibrary();
+                break;
+            }
+            case "clip.failed":
+                App.Window?.Notify(data.TryGetProperty("error", out var trimError) ? trimError.GetString() ?? "Trimming failed." : "Trimming failed.");
+                break;
+            case "stream.state" when data.ValueKind == JsonValueKind.Object:
+                OnStreamStateEvent(data);
+                break;
             case "replay.failed":
                 App.Window?.Notify(data.TryGetProperty("error", out var clipError) ? clipError.GetString() ?? "The clip wasn't saved." : "The clip wasn't saved.");
                 break;
@@ -415,6 +441,7 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
     private void ApplyVideoStats(JsonElement video)
     {
         ApplyReplayStats(video.ValueKind == JsonValueKind.Object && video.TryGetProperty("replay", out var replay) ? replay : default);
+        ApplyStreamStats(video.ValueKind == JsonValueKind.Object && video.TryGetProperty("stream", out var stream) ? stream : default);
         if (video.ValueKind != JsonValueKind.Object)
         {
             CaptureState = "idle";

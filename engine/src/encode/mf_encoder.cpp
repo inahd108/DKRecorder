@@ -197,8 +197,11 @@ public:
 
         const RatePlan plan = rateFor(config.quality);
         const double scale = (static_cast<double>(config.width) * config.height * config.fps) / (1920.0 * 1080.0 * 60.0);
-        const UINT32 meanBps = static_cast<UINT32>(plan.meanKbps * 1000.0 * (scale < 0.25 ? 0.25 : scale));
-        const UINT32 peakBps = static_cast<UINT32>(plan.peakKbps * 1000.0 * (scale < 0.25 ? 0.25 : scale));
+        const bool cbr = config.cbrKbps != 0; // live streaming
+        const UINT32 meanBps = cbr ? config.cbrKbps * 1000
+                                   : static_cast<UINT32>(plan.meanKbps * 1000.0 * (scale < 0.25 ? 0.25 : scale));
+        const UINT32 peakBps = cbr ? config.cbrKbps * 1000
+                                   : static_cast<UINT32>(plan.peakKbps * 1000.0 * (scale < 0.25 ? 0.25 : scale));
 
         // Output type first (encoders require it before the input type).
         ComPtr<IMFMediaType> outType;
@@ -221,17 +224,23 @@ public:
         ComPtr<ICodecAPI> codecApi;
         if (SUCCEEDED(mft_.As(&codecApi))) {
             codecApi_ = codecApi;
-            const bool rc = setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonRateControlMode,
-                                          eAVEncCommonRateControlMode_PeakConstrainedVBR) ||
-                            setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonRateControlMode,
-                                          eAVEncCommonRateControlMode_UnconstrainedVBR);
+            const bool rc = cbr ? setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonRateControlMode,
+                                                eAVEncCommonRateControlMode_CBR)
+                                : setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonRateControlMode,
+                                                eAVEncCommonRateControlMode_PeakConstrainedVBR) ||
+                                      setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonRateControlMode,
+                                                    eAVEncCommonRateControlMode_UnconstrainedVBR);
+            if (cbr) {
+                setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonBufferSize, meanBps); // one second of buffer
+            }
             setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonMeanBitRate, meanBps);
             setCodecValue(codecApi.Get(), CODECAPI_AVEncCommonMaxBitRate, peakBps);
             setCodecValue(codecApi.Get(), CODECAPI_AVEncMPVGOPSize, config.fps * 2);
             setCodecValue(codecApi.Get(), CODECAPI_AVEncMPVDefaultBPictureCount, 0); // pts == dts, 1 in : 1 out
             setCodecBool(codecApi.Get(), CODECAPI_AVLowLatencyMode, true);
             if (!rc) {
-                spdlog::warn("{}: VBR rate control not supported; using the encoder default", mftName_);
+                spdlog::warn("{}: {} rate control not supported; using the encoder default", mftName_,
+                             cbr ? "CBR" : "VBR");
             }
         }
 
@@ -258,8 +267,8 @@ public:
         mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
         mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
         streaming_ = true;
-        spdlog::info("{} opened via '{}': {}x{} @ {} fps, VBR {} / {} kb/s, {}", name_, mftName_, config.width,
-                     config.height, config.fps, meanBps / 1000, peakBps / 1000,
+        spdlog::info("{} opened via '{}': {}x{} @ {} fps, {} {} / {} kb/s, {}", name_, mftName_, config.width,
+                     config.height, config.fps, cbr ? "CBR" : "VBR", meanBps / 1000, peakBps / 1000,
                      lowPower_ ? "low-power (fixed-function) mode" : speedFirst_ ? "speed-first mode" : "default mode");
         return true;
     }
