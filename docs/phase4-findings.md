@@ -92,9 +92,26 @@ which fires the value-changed handler before the other controls exist. The handl
 layout is built. The drag test also showed that `SetCursorPos` doesn't produce the pointer-move input
 WinUI needs during a drag; absolute `mouse_event` moves do, as a real mouse does.
 
+## "Engine unavailable"
+
+An engine froze with its pipe connection blocked: running, still filling the replay buffer, but not
+accepting a client. A new engine can't start while one holds the single-instance lock, so the window
+retried forever. A second DKRecorder window had the same symptom, since the engine serves one client.
+
+The UI now does two things:
+- **It's single-instance.** Opening DKRecorder again brings the open window to the front.
+- **It replaces a frozen engine.** If an engine is running but doesn't accept within 10 s, the UI ends it
+  and starts a fresh one, at most once per connect loop.
+
+Tested: with an engine's only connection held open, the window was connected to a fresh engine 12.3 s
+after launch, and a second launch handed off and exited. Why that engine froze is still unknown: a thread
+snapshot was saved, but there's no debugger on this PC to read it. The UI also logs its own path and pid
+first thing at launch, so the next report shows exactly what started.
+
 ## Open
 
 - A real GPU check of the overlays during an actual game (the numbers above use the stress window).
+- Why the engine's pipe got blocked (see above).
 - Private memory after the pipeline stops rose from 96 MB to 123 MB once a scene with text and an
   image had loaded (DirectWrite, Direct2D and WIC stay loaded). The working set drops to 0 either way.
   Worth a look in the soak test.

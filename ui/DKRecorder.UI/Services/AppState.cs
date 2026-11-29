@@ -234,6 +234,7 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
         try
         {
             var attempt = 0;
+            var restartedStuckEngine = false; // at most once per connect loop, so a crash-looping engine isn't killed forever
             while (!_lifetime.IsCancellationRequested && !Engine.IsConnected)
             {
                 try
@@ -247,6 +248,14 @@ public sealed partial class AppState(EngineClient engine) : ObservableObject
                     EngineStatusText = "Engine not found";
                     AppLog.Error(ex.Message);
                     return; // retrying won't help until the engine is built
+                }
+                catch (TimeoutException ex) when (!restartedStuckEngine && EngineLocator.EndUnresponsive() > 0)
+                {
+                    // An engine was running but never answered (frozen). Ended; the next attempt starts a fresh one.
+                    restartedStuckEngine = true;
+                    EngineStatusText = "Restarting engine…";
+                    AppLog.Warn($"Engine connect failed ({ex.Message}); restarted the engine");
+                    continue;
                 }
                 catch (Exception ex) when (ex is TimeoutException or IOException or System.ComponentModel.Win32Exception)
                 {

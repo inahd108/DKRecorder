@@ -53,4 +53,37 @@ internal static class EngineLocator
             WorkingDirectory = Path.GetDirectoryName(path)!,
         });
     }
+
+    /// <summary>
+    /// Ends engines in this Windows session that are running but didn't accept a connection: frozen by a
+    /// GPU driver hang or a bug. A new engine can't start while one holds the single-instance lock, so
+    /// without this the UI would wait on it forever. Returns how many were ended.
+    /// </summary>
+    public static int EndUnresponsive()
+    {
+        var session = Process.GetCurrentProcess().SessionId;
+        var ended = 0;
+        foreach (var engine in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)))
+        {
+            using (engine)
+            {
+                try
+                {
+                    if (engine.SessionId != session)
+                    {
+                        continue;
+                    }
+                    AppLog.Warn($"Ending unresponsive engine (pid {engine.Id}, running since {engine.StartTime:HH:mm:ss})");
+                    engine.Kill();
+                    engine.WaitForExit(5000);
+                    ended++;
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // Already exited, or not ours to end.
+                }
+            }
+        }
+        return ended;
+    }
 }
